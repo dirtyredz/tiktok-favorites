@@ -18,7 +18,7 @@
 - **Reuse the existing TikTok reader unmodified** via `--output-root`; no edits to shared harness scripts.
 - **Recency is unverified**: collection order is not proven favorite-time order; posted date != favorited date.
 - **Statuses** `new/distilled/failed/unavailable/skipped`; a distilled item is never redistilled.
-- **Deferred** (Docket when needed): retention, capacity guard, configurable settings, retry ladder, digests.
+- **Deferred** (Docket when needed): retention, capacity guard, configurable settings, retry ladder, and the original rolling, staleness-tracked digest tables (distinct from the generated per-category digest exports in `docs/digests/`, which are implemented; see below).
 - **Tooling**: oxlint + Prettier + knip (fast gate); script standard copied from harness templates.
 - **Attempts count once per (video, run)** (2026-11-25): `claims(run_id, video_id)` records what `next` handed
   out under the held lease; `next` never re-serves a claimed video in the same run (a second call returns the
