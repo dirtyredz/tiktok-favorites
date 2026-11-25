@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { snippet } from "./browser-reader.js";
 import { FALLBACK_LIMIT_PER_RUN, captionEvidence, runFallback } from "./evidence.mjs";
+import { formatLatest, formatNote } from "./query.mjs";
 import { receiveOnce } from "./receiver.mjs";
 
 process.removeAllListeners("warning");
@@ -27,6 +28,8 @@ const USAGE = `usage: cli.mjs <command>
   save-note <id>                   store the note from stdin and mark distilled (atomic), then export it
   mark <id> <status> [--error M]   set failed/unavailable/skipped/new
   export-notes                     regenerate notes/<id>.md from SQLite
+  latest [--limit N=20]            distilled notes by scan position (0 = presumed newest) + pending/scan footer
+  note <id>                        print one stored note
   status                           counts, collection, lease and recent runs
   lease acquire --holder H [--ttl-min N]
   lease release --holder H [--outcome O] [--detail D] [--retry-after SECONDS]
@@ -40,7 +43,7 @@ const { values: opts, positionals } = parseArgs({
     "max-captions": { type: "string", default: "10" },
     port: { type: "string", default: "0" },
     "timeout-min": { type: "string", default: "10" },
-    limit: { type: "string", default: "10" },
+    limit: { type: "string" },
     source: { type: "string", default: "manual" },
     error: { type: "string" },
     holder: { type: "string" },
@@ -88,6 +91,10 @@ async function dispatch(name, args) {
       return print(`${args[0]} -> ${args[1]}`);
     case "export-notes":
       return print(`exported ${exportNotes()} notes to ${join(home, "notes")}`);
+    case "latest":
+      return print(formatLatest(ledger, Number(opts.limit ?? 20)));
+    case "note":
+      return print(formatNote(ledger, requireId(args[0])));
     case "status":
       return status();
     case "lease":
@@ -196,7 +203,7 @@ async function receive() {
 }
 
 function next() {
-  const rows = ledger.claimNext(Number(opts.limit));
+  const rows = ledger.claimNext(Number(opts.limit ?? 10));
   if (!rows.length) return print("no eligible videos");
   for (const row of rows) {
     print(`\n## ${row.video_id} (${row.status}, attempt ${row.attempts}/${ATTEMPT_CAP})`);

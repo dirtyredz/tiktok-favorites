@@ -15,4 +15,8 @@ Built (slices 1-3, `work/slice-a`; not yet run end to end on the live collection
 - **Runs**: expiring singleton lease with crash takeover, run outcomes in SQLite, `Retry-After` honoured.
 - Lead workflow: `agents/review-favorites.md`.
 
-Planned: question answering grounded in notes (slice 4), schedule (slice 5).
+- **Answering** (slice 4, `work/slice-d`): `cli latest [--limit N]` lists distilled notes by latest complete scan
+  position with video links, plus pending/failed counts, last scan time and the recency caveat; `cli note <id>`
+  prints one. Read-only, no browser. Workflow: `agents/answer-favorites.md`.
+
+Planned: schedule (slice 5).

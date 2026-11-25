@@ -316,6 +316,14 @@ class Ledger {
       .all();
   }
 
+  latestNotes(limit) {
+    return this.notes().slice(0, limit);
+  }
+
+  noteFor(videoId) {
+    return this.notes().find((row) => row.video_id === String(videoId)) ?? null;
+  }
+
   counts() {
     const rows = this.db.prepare("SELECT status, COUNT(*) AS n FROM videos GROUP BY status").all();
     const exhausted = this.db
