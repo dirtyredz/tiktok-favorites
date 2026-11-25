@@ -21,7 +21,7 @@ Exit code 3 means "quiet stop": log nothing more and end the run.
 
 ## Steps
 
-1. **Lease.** `cli lease acquire --holder <conversation id> --ttl-min 20` (backfill: `--ttl-min 120`).
+1. **Lease.** `cli lease acquire --holder <conversation id> --ttl-min 75` (backfill: `--ttl-min 120`).
    Exit 3 (held or rate limited) -> end quietly.
 2. **Receiver.** Start `cli receive --max-captions <N>` with `run_in_background: true`. Read its output
    for the collection URL and the snippet between `----- snippet -----` and `----- end snippet -----`.
