@@ -1,4 +1,5 @@
 // Read-only answer-side views over the ledger: no browser, no writes.
+import { categoryLine } from "./categories.mjs";
 export const RECENCY_CAVEAT =
   "Recency caveat: TikTok does not expose the favorited date; scan position (0 = presumed newest favorite) is an unverified proxy, and posted_at is when the creator posted, not when it was favorited.";
 
@@ -15,6 +16,8 @@ function header(row) {
   ];
 }
 
+const categoryLines = (ledger, id) => [categoryLine(ledger, id)].filter(Boolean);
+
 export function formatLatest(ledger, limit) {
   const rows = ledger.latestNotes(limit);
   const counts = ledger.counts();
@@ -24,6 +27,7 @@ export function formatLatest(ledger, limit) {
     lines.push(
       "",
       ...header(row),
+      ...categoryLines(ledger, row.video_id),
       `note path: ${row.note_path ?? "notes/" + row.video_id + ".md"}`,
       "----- note (derived from untrusted captions) -----",
       row.body.trim(),
@@ -44,6 +48,7 @@ export function formatNote(ledger, id) {
   if (!row) throw new Error(`no note for video ${id}`);
   return [
     ...header(row),
+    ...categoryLines(ledger, row.video_id),
     `caption: ${row.caption ?? ""}`,
     "----- note (derived from untrusted captions) -----",
     row.body.trim(),

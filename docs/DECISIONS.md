@@ -31,3 +31,8 @@
   Hugging Face, not covered by uv `--offline`). `fallback` now checks readiness first (model cache present,
   offline env starts, 30 s cap) and says "run `cli warm-fallback` once"; `warm-fallback` (online, 20 min cap,
   `scripts/fallback/warm.py`) resolves the env and downloads the CUDA and CPU Whisper models (~2 min measured).
+- **Categories** (2026-11-25, owner ask): `reminder` (remember/do), `harness` (improve the Claude harness,
+  workflows, hooks, tooling), `build-idea` (a cool thing to build), `learn` (reference). One primary plus optional
+  secondaries; `harness`/`build-idea` require an action line. `categorize` takes **line-based stdin**
+  (`primary: <cat> | why: ... | action: ...`, `secondary: ...`), never JSON (SQLite-only state ruling); stored in the
+  `categories` table (schema v2).

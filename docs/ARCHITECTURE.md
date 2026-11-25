@@ -15,8 +15,12 @@ Flow: signed-in Chrome -> form POST to a one-shot local receiver -> SQLite -> Ma
    persisted to SQLite, scratch deleted.
 4. The note and the `distilled` status commit in one transaction; `notes/<id>.md` is exported afterwards
    and can be regenerated from SQLite without redistilling.
-5. Answers query notes ordered by last complete scan position (unverified recency proxy) and cite videos.
+5. Categories (schema v2): table `categories(video_id, category, is_primary, why, action, assigned_at)`, PK
+   (video_id, category); a partial unique index allows one primary per video and a CHECK requires `action`
+   for `harness`/`build-idea`. `categorize` replaces a distilled video's rows in one transaction; migration
+   v1 -> v2 is `CREATE TABLE IF NOT EXISTS` (idempotent, data untouched).
+6. Answers query notes ordered by last complete scan position (unverified recency proxy) and cite videos.
 
-Modules: `db` (ledger), `browser-reader` (page code), `receiver` (local intake), `evidence`, `query` (read-only formatting for `latest`/`note`, no browser), `cli`. A minimal singleton lease prevents
+Modules: `db` (ledger), `browser-reader` (page code), `receiver` (local intake), `evidence`, `query` (read-only formatting for `latest`/`note`, no browser), `categories` (per-video categories), `cli`. A minimal singleton lease prevents
 overlapping runs. Attempts capped at 3; failures stay visible; `Retry-After` ends a run.
 Runs: daily 9:00 America/Chicago, <=10 videos, 15 min budget (schedule created later by Skippy).

@@ -22,3 +22,8 @@ Features:
   prints one. Read-only, no browser. Workflow: `agents/answer-favorites.md`.
 
 Planned: schedule (slice 5).
+
+- **Categories**: each distilled video has one primary category (`reminder`, `harness`, `build-idea`, `learn`)
+  plus optional secondaries, each with a one-line why (and an action for harness/build-idea). `cli categorize`,
+  `uncategorized`, `list --category C [--secondary]`, `categories`; `status` shows `uncategorized=N`; `latest`/`note`
+  show the categories. Workflow: `agents/categorize-favorites.md`; review runs categorize each new note.

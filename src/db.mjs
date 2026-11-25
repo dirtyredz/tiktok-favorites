@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const ATTEMPT_CAP = 3;
 export const STATUSES = ["new", "distilled", "failed", "unavailable", "skipped"];
 const SUSPICIOUS_SHRINK = 0.5;
@@ -38,6 +38,17 @@ CREATE TABLE IF NOT EXISTS claims (
   run_id INTEGER NOT NULL REFERENCES runs(id), video_id TEXT NOT NULL REFERENCES videos(video_id),
   PRIMARY KEY (run_id, video_id)
 );
+CREATE TABLE IF NOT EXISTS categories (
+  video_id TEXT NOT NULL REFERENCES videos(video_id),
+  category TEXT NOT NULL CHECK (category IN ('reminder','harness','build-idea','learn')),
+  is_primary INTEGER NOT NULL CHECK (is_primary IN (0,1)),
+  why TEXT NOT NULL CHECK (trim(why) <> ''),
+  action TEXT,
+  assigned_at TEXT NOT NULL,
+  PRIMARY KEY (video_id, category),
+  CHECK (category NOT IN ('harness','build-idea') OR trim(COALESCE(action, '')) <> '')
+);
+CREATE UNIQUE INDEX IF NOT EXISTS categories_one_primary ON categories(video_id) WHERE is_primary = 1;
 CREATE TABLE IF NOT EXISTS lease (
   id INTEGER PRIMARY KEY CHECK (id = 1), holder TEXT NOT NULL, run_id INTEGER REFERENCES runs(id),
   acquired_at TEXT NOT NULL, expires_at TEXT NOT NULL
@@ -355,7 +366,17 @@ class Ledger {
         "SELECT COUNT(*) AS n FROM videos WHERE status IN ('new','failed') AND attempts >= ?",
       )
       .get(ATTEMPT_CAP).n;
-    return { ...Object.fromEntries(rows.map((row) => [row.status, row.n])), exhausted };
+    const uncategorized = this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM videos v WHERE v.status = 'distilled'
+         AND NOT EXISTS (SELECT 1 FROM categories c WHERE c.video_id = v.video_id AND c.is_primary = 1)`,
+      )
+      .get().n;
+    return {
+      ...Object.fromEntries(rows.map((row) => [row.status, row.n])),
+      exhausted,
+      uncategorized,
+    };
   }
 
   lastRuns(limit = 5) {

@@ -12,6 +12,13 @@ import {
   runFallback,
   warmFallback,
 } from "./evidence.mjs";
+import {
+  formatCategoryCounts,
+  formatCategoryList,
+  formatUncategorized,
+  parseCategories,
+  setCategories,
+} from "./categories.mjs";
 import { formatLatest, formatNote } from "./query.mjs";
 import { receiveOnce } from "./receiver.mjs";
 
@@ -40,6 +47,12 @@ const USAGE = `usage: cli.mjs <command>
   export-notes                     regenerate notes/<id>.md from SQLite
   latest [--limit N=20]            distilled notes by scan position (0 = presumed newest) + pending/scan footer
   note <id>                        print one stored note
+  categorize <id>                  replace a distilled video's categories from stdin lines:
+                                   "primary: <cat> | why: ... [| action: ...]" plus "secondary: ..." lines;
+                                   cats: reminder harness build-idea learn; harness/build-idea need action
+  uncategorized [--limit N=20]     distilled videos without a primary category (read-only)
+  list --category C [--limit N=50] [--secondary]   videos in a category with why/action
+  categories                       per-category counts + uncategorized
   status                           counts, collection, lease and recent runs
   lease acquire --holder H [--ttl-min N]
   lease release --holder H [--outcome O] [--detail D] [--retry-after SECONDS]
@@ -61,6 +74,8 @@ const { values: opts, positionals } = parseArgs({
     outcome: { type: "string", default: "ok" },
     detail: { type: "string" },
     "retry-after": { type: "string" },
+    category: { type: "string" },
+    secondary: { type: "boolean" },
   },
 });
 
@@ -111,6 +126,21 @@ async function dispatch(name, args) {
       return print(formatLatest(ledger, Number(opts.limit ?? 20)));
     case "note":
       return print(formatNote(ledger, requireId(args[0])));
+    case "categorize":
+      return categorize(requireId(args[0]));
+    case "uncategorized":
+      return print(formatUncategorized(ledger, Number(opts.limit ?? 20)));
+    case "list":
+      return print(
+        formatCategoryList(
+          ledger,
+          opts.category,
+          Number(opts.limit ?? 50),
+          opts.secondary === true,
+        ),
+      );
+    case "categories":
+      return print(formatCategoryCounts(ledger));
     case "status":
       return status();
     case "lease":
@@ -343,6 +373,11 @@ async function saveNote(id) {
   const notePath = ledger.saveNote(id, await readStdin());
   exportNotes(id);
   print(`${id} distilled; note at ${notePath}`);
+}
+
+async function categorize(id) {
+  const count = setCategories(ledger, id, parseCategories(await readStdin()));
+  print(`${id} categorized (${count})`);
 }
 
 function exportNotes(onlyId) {

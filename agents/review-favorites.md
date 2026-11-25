@@ -53,6 +53,10 @@ Exit code 3 means "quiet stop": log nothing more and end the run.
 6. **Distil and save.** Write the note body (format below) and pipe it to `cli save-note <id>` via stdin
    (a quoted heredoc so nothing in the note is expanded). This stores the note and marks the video
    distilled in one transaction, then writes `notes/<id>.md`. A distilled video is never redistilled.
+   Then **categorize it right away**: assign one primary category (`reminder`, `harness`, `build-idea` or
+   `learn`) plus optional secondaries and pipe the lines to `cli categorize <id>`. Definitions, the line
+   format and an example are in `agents/categorize-favorites.md`. At the end of the run,
+   `cli uncategorized` must print `no uncategorized videos` (categorize any leftovers).
 7. **Finish.** `cli export-notes` (repairs any missing Markdown), then
    `cli lease release --holder <id> --outcome ok --detail "<n> distilled, <m> failed"`.
    Check the time before each video: a scheduled run stops starting new videos at 15 minutes.
