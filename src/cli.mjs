@@ -5,7 +5,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { snippet } from "./browser-reader.js";
-import { FALLBACK_LIMIT_PER_RUN, captionEvidence, runFallback } from "./evidence.mjs";
+import {
+  FALLBACK_LIMIT_PER_RUN,
+  assertFallbackReady,
+  captionEvidence,
+  runFallback,
+  warmFallback,
+} from "./evidence.mjs";
 import { formatLatest, formatNote } from "./query.mjs";
 import { receiveOnce } from "./receiver.mjs";
 
@@ -26,7 +32,8 @@ const USAGE = `usage: cli.mjs <command>
   current                          re-print this run's claimed, unfinished videos (read-only, no attempt)
   evidence <id>                    print the full stored evidence for a video (next truncates long transcripts)
   add-evidence <id> [--source S]   store WebVTT or plain transcript text from stdin
-  fallback <id>                    captionless fallback via the TikTok reader (<=2 per run, 3 min)
+  fallback <id>                    captionless fallback via the TikTok reader (<=2 per run, 3 min; needs warm-fallback once)
+  warm-fallback                    one-time, online: prepare the fallback reader's dependencies and Whisper models
   frames <id>                      write stored fallback frames to .tmp/frames/<id>/ for viewing
   save-note <id>                   store the note from stdin and mark distilled (atomic), then export it
   mark <id> <status> [--error M]   set failed/unavailable/skipped/new
@@ -89,6 +96,8 @@ async function dispatch(name, args) {
       return addEvidence(requireId(args[0]));
     case "fallback":
       return fallback(requireId(args[0]));
+    case "warm-fallback":
+      return warm();
     case "frames":
       return frames(requireId(args[0]));
     case "save-note":
@@ -292,6 +301,7 @@ async function fallback(id) {
     );
     return QUIET_STOP;
   }
+  await assertFallbackReady();
   try {
     const record = await runFallback(videoUrl(row));
     const evidenceId = ledger.addEvidence(id, record);
@@ -303,6 +313,17 @@ async function fallback(id) {
     ledger.mark(id, "failed", `fallback: ${error.message}`.slice(0, 500));
     throw error;
   }
+}
+
+async function warm() {
+  print("warming the fallback reader (downloads dependencies and models; up to 20 min)");
+  try {
+    await warmFallback();
+  } catch (error) {
+    print("FAILED");
+    throw error;
+  }
+  print("OK: fallback reader is ready");
 }
 
 function frames(id) {

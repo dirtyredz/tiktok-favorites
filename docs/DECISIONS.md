@@ -20,3 +20,14 @@
 - **Statuses** `new/distilled/failed/unavailable/skipped`; a distilled item is never redistilled.
 - **Deferred** (Docket when needed): retention, capacity guard, configurable settings, retry ladder, digests.
 - **Tooling**: oxlint + Prettier + knip (fast gate); script standard copied from harness templates.
+- **Attempts count once per (video, run)** (2026-11-25): `claims(run_id, video_id)` records what `next` handed
+  out under the held lease; `next` never re-serves a claimed video in the same run (a second call returns the
+  following batch) and never re-counts it, so re-reading cannot burn the 3-attempt cap. `current` re-lists the
+  run's claimed unfinished videos read-only; `next` prints transcripts truncated at 12,000 chars with a marker
+  and `evidence <id>` prints the full text. Without a lease `next` still counts every call.
+- **Fallback cap stays 3 min with `--offline`** (measured 2026-11-25, 28 s captionless video, CUDA RTX 4050): warm
+  36 s total (Whisper 21 s); first use after the model landed in the cache 157 s (Whisper 141 s: cold model/CUDA
+  load); `uv --offline` env resolve 0.3 s. The earlier 180 s timeout was the first-use model download (1.6 GB,
+  Hugging Face, not covered by uv `--offline`). `fallback` now checks readiness first (model cache present,
+  offline env starts, 30 s cap) and says "run `cli warm-fallback` once"; `warm-fallback` (online, 20 min cap,
+  `scripts/fallback/warm.py`) resolves the env and downloads the CUDA and CPU Whisper models (~2 min measured).

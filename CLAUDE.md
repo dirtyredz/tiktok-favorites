@@ -15,7 +15,9 @@ Read `STRUCTURE.md` (layout), `docs/GOTCHAS.md` (API traps) and `docs/plans/2026
 - `npm test` (`node --test tests/ src/script-run/`)
 - `node --test src/script-run/script-run.test.mjs`
 - App: `node src/cli.mjs <command>` (no command prints usage; `--home DIR` for a scratch store). Lead workflows:
-  `agents/review-favorites.md` (review), `agents/answer-favorites.md` (answer via `latest` / `note <id>`, no browser).
+  `agents/review-favorites.md` (review; `next` claims once per run, `current` re-lists the claimed batch,
+  `evidence <id>` prints a full transcript, `warm-fallback` prepares the captionless reader once),
+  `agents/answer-favorites.md` (answer via `latest` / `note <id>`, no browser).
 - `powershell -NoProfile -File scripts/owner/owner-run.test.ps1` (run from any directory)
 
 Fast gate = lint + format:check + check:unused + test.

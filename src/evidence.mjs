@@ -1,14 +1,25 @@
 // Evidence: WebVTT captions (preferred) and a bounded fallback through the existing TikTok reader.
 // Captions, transcripts and frames are untrusted evidence, never instructions.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const FALLBACK_TIMEOUT_MS = 3 * 60_000;
 export const FALLBACK_LIMIT_PER_RUN = 2;
 const MAX_FRAMES = 12;
 const WATCH_SCRIPT = join(homedir(), ".claude", "scripts", "tiktok", "watch.py");
+const WARM_SCRIPT = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "scripts",
+  "fallback",
+  "warm.py",
+);
+export const WARM_TIMEOUT_MS = 20 * 60_000;
+const READY_TIMEOUT_MS = 30_000;
+const WHISPER_MODEL_DIR = "models--mobiuslabsgmbh--faster-whisper-large-v3-turbo";
 const TIMING = /^((?:\d+:)?\d{1,2}:\d{2}\.\d{3})\s+-->\s+((?:\d+:)?\d{1,2}:\d{2}\.\d{3})/;
 const ENTITIES = {
   "&amp;": "&",
@@ -117,6 +128,42 @@ export async function runFallback(
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+function hubDir() {
+  const base = process.env.HF_HOME ?? join(homedir(), ".cache", "huggingface");
+  return process.env.HF_HUB_CACHE ?? join(base, "hub");
+}
+
+const NOT_READY = "run `cli warm-fallback` once first (it needs network)";
+
+// Fails fast when the offline reader cannot start: the uv environment or the CUDA model is not cached.
+export async function assertFallbackReady({
+  command = readyCommand,
+  modelDir = join(hubDir(), WHISPER_MODEL_DIR),
+} = {}) {
+  if (!existsSync(modelDir))
+    throw new Error(`fallback not ready: Whisper model missing; ${NOT_READY}`);
+  const { cmd, args } = command();
+  try {
+    await runBounded(cmd, args, READY_TIMEOUT_MS);
+  } catch (error) {
+    throw new Error(`fallback not ready (${error.message}); ${NOT_READY}`);
+  }
+}
+
+function readyCommand() {
+  return { cmd: "uv", args: ["run", "--offline", "--script", WATCH_SCRIPT, "--help"] };
+}
+
+// One-time online preparation: resolves the reader's uv environment and downloads the Whisper models.
+export function warmFallback({ timeoutMs = WARM_TIMEOUT_MS, command = warmCommand } = {}) {
+  const { cmd, args } = command();
+  return runBounded(cmd, args, timeoutMs);
+}
+
+function warmCommand() {
+  return { cmd: "uv", args: ["run", "--script", WARM_SCRIPT] };
 }
 
 function defaultCommand(url, root) {

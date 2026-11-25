@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { captionEvidence, formatTranscript, parseWebVtt, runFallback } from "../src/evidence.mjs";
+import {
+  assertFallbackReady,
+  captionEvidence,
+  formatTranscript,
+  parseWebVtt,
+  runFallback,
+  warmFallback,
+} from "../src/evidence.mjs";
 
 const VTT = `﻿WEBVTT
 Language: en
@@ -103,4 +111,26 @@ test("fallback surfaces a failing reader", async () => {
     runFallback("u", { command: fakeReader("console.error('ERROR: private'); process.exit(1)") }),
     /exited 1: ERROR: private/,
   );
+});
+
+const nodeCommand = (script) => () => ({ cmd: process.execPath, args: ["-e", script] });
+
+test("fallback readiness fails fast with a warm-fallback hint when the model is missing", async () => {
+  await assert.rejects(
+    assertFallbackReady({ command: nodeCommand("0"), modelDir: join(tmpdir(), "no-such-model") }),
+    /Whisper model missing; run `cli warm-fallback`/,
+  );
+});
+
+test("fallback readiness fails when the offline environment cannot start, passes when it can", async () => {
+  await assert.rejects(
+    assertFallbackReady({ command: nodeCommand("process.exit(2)"), modelDir: tmpdir() }),
+    /not ready .reader exited 2.*warm-fallback/,
+  );
+  await assertFallbackReady({ command: nodeCommand("0"), modelDir: tmpdir() });
+});
+
+test("warmFallback runs its command and reports failure", async () => {
+  await warmFallback({ command: nodeCommand("0") });
+  await assert.rejects(warmFallback({ command: nodeCommand("process.exit(3)") }), /exited 3/);
 });

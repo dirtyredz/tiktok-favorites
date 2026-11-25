@@ -36,10 +36,14 @@ Exit code 3 means "quiet stop": log nothing more and end the run.
    - `reason` "rate limited": release with `--outcome rate-limited --retry-after <seconds or 3600>` and end.
    - The receiver times out (no POST arrived): release with `--outcome no-scan` and end.
    - Close your tab when the scan is in.
-5. **Work loop.** `cli next --limit 10` claims the next videos (it counts an attempt; after 3 attempts a
-   video stays visibly failed). For each video:
+5. **Work loop.** `cli next --limit 10` claims the next videos. A video counts one attempt per run (after 3
+   attempts a video stays visibly failed) and `next` never hands the same video out twice in a run, so a
+   second call returns the _following_ batch. To re-read the batch you hold (after `receive`, a fallback or
+   a context reset) use `cli current` (read-only, this run's unfinished claims); never re-call `next` for
+   that. Long transcripts print truncated at ~12,000 chars with a marker; `cli evidence <id>` prints the
+   full text. For each video:
    - **Transcript present** -> distil it (step 6).
-   - **`evidence: NONE (no subtitles)`** -> `cli fallback <id>` (at most 2 per run, 3-minute cap; it
+   - **`evidence: NONE (no subtitles)`** -> `cli fallback <id>` (at most 2 per run, see the cap in `docs/DECISIONS.md`; run `cli warm-fallback` once if it says the environment is not ready; it
      prints the transcript; `cli frames <id>` writes the stored frames to `.tmp/frames/<id>/` to view).
      Exit 3 = fallback budget used; leave the video for the next run.
    - **`evidence: NONE yet (has subtitles)`** -> leave it; the next `receive` round fetches it.

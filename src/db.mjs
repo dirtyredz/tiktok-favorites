@@ -221,7 +221,9 @@ class Ledger {
     return this.transaction(() => {
       const rows = this.eligible(limit, runId);
       const bump = this.db.prepare("UPDATE videos SET attempts = attempts + 1 WHERE video_id = ?");
-      const claim = this.db.prepare("INSERT OR IGNORE INTO claims (run_id, video_id) VALUES (?, ?)");
+      const claim = this.db.prepare(
+        "INSERT OR IGNORE INTO claims (run_id, video_id) VALUES (?, ?)",
+      );
       for (const row of rows) {
         bump.run(row.video_id);
         if (runId !== null) claim.run(runId, row.video_id);
