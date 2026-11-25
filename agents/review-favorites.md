@@ -6,7 +6,7 @@ link. **Never prompt, notify, message or ask the owner at any point (no cards, n
 --outcome ...`) and the run ends.
 
 All commands run from the repo root: `node src/cli.mjs <command>` (shown below as `cli`).
-Exit code 3 means "quiet stop": log nothing more and end the run.
+Exit code 3 means "quiet stop": log nothing more, then go straight to the final digest step (every run, including every quiet stop, ends with `cli digest`; see step 7).
 
 ## Modes
 
@@ -22,23 +22,23 @@ Exit code 3 means "quiet stop": log nothing more and end the run.
 ## Steps
 
 1. **Lease.** `cli lease acquire --holder <conversation id> --ttl-min 75` (backfill: `--ttl-min 120`).
-   Exit 3 (held or rate limited) -> end quietly.
+   Exit 3 (held or rate limited) -> stop quietly: you hold no lease, so skip the release, run `cli digest`, and end.
 2. **Receiver.** Start `cli receive --max-captions <N>` with `run_in_background: true`. Read its output
    for the collection URL and the snippet between `----- snippet -----` and `----- end snippet -----`.
 3. **Browser.** Load the Claude in Chrome tools, call `tabs_context_mcp`, and open **your own new tab**
    (`tabs_create_mcp`) at the collection URL. Never touch other tabs.
    - Chrome or the extension is unavailable -> `cli lease release --holder <id> --outcome no-browser
---detail "<reason>"` and end.
+--detail "<reason>"`, run `cli digest`, and end.
    - The page shows a login wall, CAPTCHA, verification or any approval barrier -> close your tab,
-     release with `--outcome blocked --detail "<what you saw>"`, and end. Never try to get past it.
+     release with `--outcome blocked --detail "<what you saw>"`, run `cli digest`, and end. Never try to get past it.
 4. **Scan.** Run the snippet verbatim with `javascript_tool` in your tab. It lists the collection with the
    page's own session, fetches the needed captions, then navigates the tab to the local receiver. The
    tool returns only a short summary (`complete`, `items`, `captions`). If it reports an error about
    navigation, that is the expected form POST; check the receiver output instead.
    - The receiver prints `scan published: ...` or `scan REJECTED (...)`. A rejected scan leaves the
-     ledger unchanged; release with `--outcome scan-rejected --detail "<reason>"` and end.
-   - `reason` "rate limited": release with `--outcome rate-limited --retry-after <seconds or 3600>` and end.
-   - The receiver times out (no POST arrived): release with `--outcome no-scan` and end.
+     ledger unchanged; release with `--outcome scan-rejected --detail "<reason>"`, run `cli digest`, and end.
+   - `reason` "rate limited": release with `--outcome rate-limited --retry-after <seconds or 3600>`, run `cli digest`, and end.
+   - The receiver times out (no POST arrived): release with `--outcome no-scan`, run `cli digest`, and end.
    - Close your tab when the scan is in.
 5. **Work loop.** `cli next --limit 10` claims the next videos. A video counts one attempt per run (after 3
    attempts a video stays visibly failed) and `next` never hands the same video out twice in a run, so a

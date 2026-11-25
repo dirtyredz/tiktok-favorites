@@ -21,7 +21,7 @@ Features:
   position with video links, plus pending/failed counts, last scan time and the recency caveat; `cli note <id>`
   prints one. Read-only, no browser. Workflow: `agents/answer-favorites.md`.
 
-Planned: schedule (slice 5).
+Schedule: the weekly Command Deck schedule `tiktok-favorites-daily` (Mondays 9:00 AM CT) exists; only the post-apply check of its first run (2026-11-30) is pending.
 
 - **Categories**: each distilled video has one primary category (`reminder`, `harness`, `build-idea`, `learn`)
   plus optional secondaries, each with a one-line why (and an action for harness/build-idea). `cli categorize`,
