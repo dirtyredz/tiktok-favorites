@@ -20,7 +20,7 @@ Slices to build: (1) onboard + schema + ledger/dedupe; (2) browser reader + impo
 
 ## Owner asks (verbatim)
 
-**Needs owner OK:** the literal prohibition on JSON state conflicts with the required Docket onboarding. Docket currently writes JSON state and has no documented SQLite backend. No exception is assumed. The onboarding gate must report this conflict and exit without prompting or waiting; the remaining design preserves the SQLite requirement.
+**Resolved 2026-11-25:** the JSON-state prohibition means no persistent project state in JSON; Docket (harness work-item tracker) and the TikTok reader’s disposable temp output are allowed. Approved by Skippy (the orchestrator) and recorded in `docs/DECISIONS.md`.
 
 | #   | Owner's words (verbatim, with source)                                                                                                                                                               | Slice | Real-data acceptance check                                                                                                                                                                                                                     | Status         |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
@@ -29,7 +29,7 @@ Slices to build: (1) onboard + schema + ledger/dedupe; (2) browser reader + impo
 | 3   | “so trackign the videos we already distilled sould be skipped etc” — Owner brief, 2026-11-25                                                                                                        | 2, 5  | Rescan the real collection: previously distilled IDs receive no additional distillation attempts and their notes remain unchanged.                                                                                                             | kept           |
 | 4   | “that way i can ask what you think about some of the latest videos i favorited” — Owner brief, 2026-11-25                                                                                           | 5     | Ask the question after ingestion; the answer cites stored notes and videos, distinguishes opinions from claims, and explains recency uncertainty.                                                                                              | kept           |
 | 5   | “this should be a new project” — Owner brief, 2026-11-25                                                                                                                                            | 1–2   | Live collection data lands in this repository’s dedicated data directory and database.                                                                                                                                                         | kept           |
-| 6   | “use sqllite for storage not json” — Owner brief, 2026-11-25                                                                                                                                        | 1–6   | Inspect the real run’s artifacts: collection configuration, IDs, statuses, metadata, notes, digests, retries and run history are SQLite-backed; no JSON state files are generated. Docket currently prevents literal whole-project compliance. | needs owner OK |
+| 6   | “use sqllite for storage not json” — Owner brief, 2026-11-25                                                                                                                                        | 1–6   | Inspect the real run’s artifacts: collection configuration, IDs, statuses, metadata, notes, digests, retries and run history are SQLite-backed; no JSON state files are generated. Docket currently prevents literal whole-project compliance. | kept (reading approved by Skippy 2026-11-25) |
 
 ## Goal
 
@@ -208,7 +208,7 @@ Confirm live collection enumeration, captionless handling, readable Markdown, gr
 
 ### Validation result
 
-Validator compare PASS 7/7 on a copy of live data, 2026-11-25 (SHA 904f355). Caveats: sampled 8 notes, no fresh-SHA multi-run backfill, unavailable-browser leg run via CLI steps rather than a lead dispatch. Sign-off FAIL on those caveats; resolution pending with Skippy.
+Validator compare PASS 7/7 on a copy of live data, 2026-11-25 (SHA 904f355), then a supplemental compare PASS at e57f898 under the amended Method (all 78 notes mechanically checked, 15/15 sampled notes grounded, 2/2 real lead dispatches with the browser withheld ended in terminal no-browser runs; reports `.tmp/validator-report.md` and `.tmp/validator-report2.md`). The earlier caveats (8-note sample, no fresh-SHA multi-run backfill, CLI-only no-browser leg) are superseded by the amendment. Only the post-apply check remains open: the first scheduled `tiktok-favorites-daily` run (9:00 AM CT, 2026-11-26) recorded in the SQLite run table.
 
 ## Docs
 
@@ -223,7 +223,7 @@ Validator compare PASS 7/7 on a copy of live data, 2026-11-25 (SHA 904f355). Cav
 
 ## Open questions / assumptions
 
-- **Unresolved prerequisite:** Docket’s documented JSON state conflicts with the literal storage requirement. No owner-approved exception exists. This plan neither weakens the requirement nor schedules an approval wait; onboarding returns an explicit incompatibility result.
+- **Resolved prerequisite:** Docket’s JSON state is harness work-item tracking, not Favorites application state; Skippy approved that reading on 2026-11-25 (`docs/DECISIONS.md`). Onboarding ran normally.
 - Assume one owner, one collection and one local database. General multi-user support is outside scope.
 - “All videos” means every identifiable returned item is reviewed or explicitly accounted for. Missing IDs behind the displayed count cannot be reconstructed from the spike.
 - Collection order is not proven favorite-time order. Answers must disclose that limitation until independently verified.
