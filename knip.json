@@ -1,5 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignoreExportsUsedInFile": true,
-  "entry": ["src/cli.mjs", "src/script-run/script-run.mjs", "src/**/*.test.mjs", "tests/**/*.test.mjs"]
+  "entry": [
+    "src/cli.mjs",
+    "src/script-run/script-run.mjs",
+    "src/**/*.test.mjs",
+    "tests/**/*.test.mjs"
+  ]
 }
