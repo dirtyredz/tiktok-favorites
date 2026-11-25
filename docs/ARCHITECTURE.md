@@ -17,6 +17,6 @@ Flow: signed-in Chrome -> form POST to a one-shot local receiver -> SQLite -> Ma
    and can be regenerated from SQLite without redistilling.
 5. Answers query notes ordered by last complete scan position (unverified recency proxy) and cite videos.
 
-Modules: `db` (ledger), `browser-reader` (page code), `receiver` (local intake), `evidence`, `cli`. A minimal singleton lease prevents
+Modules: `db` (ledger), `browser-reader` (page code), `receiver` (local intake), `evidence`, `query` (read-only formatting for `latest`/`note`, no browser), `cli`. A minimal singleton lease prevents
 overlapping runs. Attempts capped at 3; failures stay visible; `Retry-After` ends a run.
 Runs: daily 9:00 America/Chicago, <=10 videos, 15 min budget (schedule created later by Skippy).
