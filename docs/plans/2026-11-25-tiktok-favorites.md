@@ -210,7 +210,7 @@ Confirm live collection enumeration, captionless handling, readable Markdown, gr
 
 ### Validation result
 
-Validator compare PASS 7/7 on a copy of live data, 2026-11-25 (SHA 904f355), then a supplemental compare PASS at e57f898 under the amended Method (all 78 notes mechanically checked, 15/15 sampled notes grounded, 2/2 real lead dispatches with the browser withheld ended in terminal no-browser runs; reports `.tmp/validator-report.md` and `.tmp/validator-report2.md`). The earlier caveats (8-note sample, no fresh-SHA multi-run backfill, CLI-only no-browser leg) are superseded by the amendment. Only the post-apply check remains open: the first weekly scheduled `tiktok-favorites-daily` run (Mondays 9:00 AM CT, 2026-12-01) recorded in the SQLite run table.
+Validator compare PASS 7/7 on a copy of live data, 2026-11-25 (SHA 904f355), then a supplemental compare PASS at e57f898 under the amended Method (all 78 notes mechanically checked, 15/15 sampled notes grounded, 2/2 real lead dispatches with the browser withheld ended in terminal no-browser runs; reports `.tmp/validator-report.md` and `.tmp/validator-report2.md`). The earlier caveats (8-note sample, no fresh-SHA multi-run backfill, CLI-only no-browser leg) are superseded by the amendment. Only the post-apply check remains open: the first weekly scheduled `tiktok-favorites-daily` run (Mondays 9:00 AM CT, 2026-11-30) recorded in the SQLite run table.
 
 ## Docs
 
