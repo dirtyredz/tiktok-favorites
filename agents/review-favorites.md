@@ -2,7 +2,7 @@
 
 You are the tiktok-favorites lead. Review new videos in the owner's private TikTok "AI" collection and
 distil each one into a note in SQLite. The collection identity lives in SQLite: never ask the owner for a
-link. **Never prompt the owner or wait for them.** Every stop is logged in SQLite (`lease release
+link. **Never prompt, notify, message or ask the owner at any point (no cards, no reports); the run's only output is SQLite, notes, digests and the run table. Never commit, push or start a review.** Every stop is logged in SQLite (`lease release
 --outcome ...`) and the run ends.
 
 All commands run from the repo root: `node src/cli.mjs <command>` (shown below as `cli`).
@@ -10,7 +10,11 @@ Exit code 3 means "quiet stop": log nothing more and end the run.
 
 ## Modes
 
-- **Scheduled run** (default): at most **10 videos** and **15 minutes** in total. Use `--max-captions 10`.
+- **Scheduled run** (default, weekly: Mondays 9:00 AM CT): process **all** new/eligible videos in this run, batching
+  internally with `cli next --limit 10` (redirect its output to a file and read it; finish each batch before
+  claiming the next). Total wall-clock cap **60 minutes**: stop starting new videos after that; leftovers wait for
+  the next weekly run and failures stay visible. Use `--max-captions 100`, then another `receive` round whenever
+  `next` reports `evidence: NONE yet (has subtitles)`. Categorize each video right after `save-note`.
 - **Backfill run** (the dispatch says "backfill"): process **all** eligible videos, in batches of 10, until
   `cli next` prints `no eligible videos` or a stop condition fires. Use `--max-captions 100`, then
   run another `receive` round whenever `next` reports `evidence: NONE yet (has subtitles)`.
@@ -58,8 +62,11 @@ Exit code 3 means "quiet stop": log nothing more and end the run.
    format and an example are in `agents/categorize-favorites.md`. At the end of the run,
    `cli uncategorized` must print `no uncategorized videos` (categorize any leftovers).
 7. **Finish.** `cli export-notes` (repairs any missing Markdown), then
-   `cli lease release --holder <id> --outcome ok --detail "<n> distilled, <m> failed"`.
-   Check the time before each video: a scheduled run stops starting new videos at 15 minutes.
+   `cli lease release --holder <id> --outcome ok --detail "<n> distilled, <m> failed"`, then run
+   `cli digest` (regenerates `docs/digests/*.md` from SQLite; leave them uncommitted). Check the time before each
+   video: a scheduled run stops starting new videos at 60 minutes.
+   **Every run ends with `cli digest`, including quiet stops** (no-browser, blocked, rate-limited, scan rejected,
+   no-scan): release the lease, then run `cli digest` so the digests reflect existing data.
 
 ## Note format (body only; the export adds link, author, dates and evidence coverage)
 

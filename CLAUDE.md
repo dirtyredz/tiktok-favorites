@@ -19,6 +19,7 @@ Read `STRUCTURE.md` (layout), `docs/GOTCHAS.md` (API traps) and `docs/plans/2026
   `evidence <id>` prints a full transcript, `warm-fallback` prepares the captionless reader once),
   `agents/answer-favorites.md` (answer via `latest` / `note <id>` / `list --category C`, no browser),
   `agents/categorize-favorites.md` (`uncategorized`, `categorize <id>` with line-based stdin, `categories`).
+  `digest [--out DIR]` regenerates `docs/digests/*.md` (generated tracked exports, never hand-edited; every scheduled run ends with it). Schedule: weekly Mondays 9:00 AM CT; runs never notify the owner.
 - `powershell -NoProfile -File scripts/owner/owner-run.test.ps1` (run from any directory)
 
 Fast gate = lint + format:check + check:unused + test.

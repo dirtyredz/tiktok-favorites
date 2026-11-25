@@ -21,6 +21,6 @@ Flow: signed-in Chrome -> form POST to a one-shot local receiver -> SQLite -> Ma
    v1 -> v2 is `CREATE TABLE IF NOT EXISTS` (idempotent, data untouched).
 6. Answers query notes ordered by last complete scan position (unverified recency proxy) and cite videos.
 
-Modules: `db` (ledger), `browser-reader` (page code), `receiver` (local intake), `evidence`, `query` (read-only formatting for `latest`/`note`, no browser), `categories` (per-video categories), `cli`. A minimal singleton lease prevents
+Modules: `db` (ledger), `browser-reader` (page code), `receiver` (local intake), `evidence`, `query` (read-only formatting for `latest`/`note`, no browser), `categories` (per-video categories), `digest` (generated per-category Markdown exports), `cli`. A minimal singleton lease prevents
 overlapping runs. Attempts capped at 3; failures stay visible; `Retry-After` ends a run.
-Runs: daily 9:00 America/Chicago, <=10 videos, 15 min budget (schedule created later by Skippy).
+Runs: weekly Mondays 9:00 AM CT (schedule `tiktok-favorites-daily`), all new videos per run, 60 min wall-clock cap; every run ends with `cli digest`.

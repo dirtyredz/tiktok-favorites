@@ -19,6 +19,7 @@ import {
   parseCategories,
   setCategories,
 } from "./categories.mjs";
+import { writeDigests } from "./digest.mjs";
 import { formatLatest, formatNote } from "./query.mjs";
 import { receiveOnce } from "./receiver.mjs";
 
@@ -53,6 +54,7 @@ const USAGE = `usage: cli.mjs <command>
   uncategorized [--limit N=20]     distilled videos without a primary category (read-only)
   list --category C [--limit N=50] [--secondary]   videos in a category with why/action
   categories                       per-category counts + uncategorized
+  digest [--out docs/digests]      regenerate one Markdown digest per category from SQLite (never runs git)
   status                           counts, collection, lease and recent runs
   lease acquire --holder H [--ttl-min N]
   lease release --holder H [--outcome O] [--detail D] [--retry-after SECONDS]
@@ -76,6 +78,7 @@ const { values: opts, positionals } = parseArgs({
     "retry-after": { type: "string" },
     category: { type: "string" },
     secondary: { type: "boolean" },
+    out: { type: "string" },
   },
 });
 
@@ -141,6 +144,8 @@ async function dispatch(name, args) {
       );
     case "categories":
       return print(formatCategoryCounts(ledger));
+    case "digest":
+      return digest();
     case "status":
       return status();
     case "lease":
@@ -378,6 +383,11 @@ async function saveNote(id) {
 async function categorize(id) {
   const count = setCategories(ledger, id, parseCategories(await readStdin()));
   print(`${id} categorized (${count})`);
+}
+
+function digest() {
+  const out = resolve(home, opts.out ?? join("docs", "digests"));
+  for (const path of writeDigests(ledger, out)) print(path);
 }
 
 function exportNotes(onlyId) {

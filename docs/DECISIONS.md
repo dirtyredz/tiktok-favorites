@@ -36,3 +36,10 @@
   secondaries; `harness`/`build-idea` require an action line. `categorize` takes **line-based stdin**
   (`primary: <cat> | why: ... | action: ...`, `secondary: ...`), never JSON (SQLite-only state ruling); stored in the
   `categories` table (schema v2).
+- **Weekly cadence, no owner notification** (2026-11-25, owner ask): the schedule `tiktok-favorites-daily` (name kept) runs
+  weekly, Mondays 9:00 AM CT, and processes all new videos per run (batches of 10, 60 min wall-clock cap; leftovers wait
+  for the next run). Runs never notify, message or ask the owner; their only output is SQLite, notes, digests and the run
+  table. Scheduled runs never commit, push or start a review.
+- **Digests are generated minimal exports** (2026-11-25): `cli digest` regenerates `docs/digests/{reminder,harness,build-idea,learn}.md`
+  from SQLite only (title, URL, role, why, action; no note bodies or transcripts) so the knowledge indexer can find them.
+  They are tracked once; later runs regenerate them in place, uncommitted. SQLite stays authoritative; never hand-edit.
