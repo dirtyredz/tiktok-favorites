@@ -39,7 +39,7 @@ const { values: opts, positionals } = parseArgs({
     "collection-url": { type: "string" },
     "max-captions": { type: "string", default: "10" },
     port: { type: "string", default: "0" },
-    "timeout-min": { type: "string", default: "10" },
+    "timeout-min": { type: "string", default: "3" },
     limit: { type: "string", default: "10" },
     source: { type: "string", default: "manual" },
     error: { type: "string" },
