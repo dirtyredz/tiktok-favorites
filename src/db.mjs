@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS runs (
   started_at TEXT NOT NULL, finished_at TEXT, outcome TEXT, detail TEXT,
   items_seen INTEGER, items_new INTEGER, pages TEXT
 );
+CREATE TABLE IF NOT EXISTS claims (
+  run_id INTEGER NOT NULL REFERENCES runs(id), video_id TEXT NOT NULL REFERENCES videos(video_id),
+  PRIMARY KEY (run_id, video_id)
+);
 CREATE TABLE IF NOT EXISTS lease (
   id INTEGER PRIMARY KEY CHECK (id = 1), holder TEXT NOT NULL, run_id INTEGER REFERENCES runs(id),
   acquired_at TEXT NOT NULL, expires_at TEXT NOT NULL
@@ -199,28 +203,46 @@ class Ledger {
       .map((row) => row.video_id);
   }
 
-  eligible(limit) {
+  // `exceptClaimedIn` hides videos already handed out in that run (currentClaims serves those).
+  eligible(limit, exceptClaimedIn = null) {
     return this.db
       .prepare(
         `SELECT * FROM videos WHERE status IN ('new','failed') AND attempts < ?
+           AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.run_id = ? AND c.video_id = videos.video_id)
          ORDER BY CASE status WHEN 'new' THEN 0 ELSE 1 END, scan_position IS NULL, scan_position, first_seen_at
          LIMIT ?`,
       )
-      .all(ATTEMPT_CAP, limit);
+      .all(ATTEMPT_CAP, exceptClaimedIn ?? -1, limit);
   }
 
   // Selects the next work and counts an attempt for each: processing begins when work is handed out.
-  claimNext(limit) {
+  // With a run id a video is counted once per run and never handed out twice by `next` in that run.
+  claimNext(limit, runId = null) {
     return this.transaction(() => {
-      const rows = this.eligible(limit);
+      const rows = this.eligible(limit, runId);
       const bump = this.db.prepare("UPDATE videos SET attempts = attempts + 1 WHERE video_id = ?");
-      for (const row of rows) bump.run(row.video_id);
+      const claim = this.db.prepare("INSERT OR IGNORE INTO claims (run_id, video_id) VALUES (?, ?)");
+      for (const row of rows) {
+        bump.run(row.video_id);
+        if (runId !== null) claim.run(runId, row.video_id);
+      }
       return rows.map((row) => ({
         ...row,
         attempts: row.attempts + 1,
         evidence: this.evidenceFor(row.video_id),
       }));
     });
+  }
+
+  // Read-only: this run's claimed videos that are still unfinished, with their current evidence.
+  currentClaims(runId) {
+    return this.db
+      .prepare(
+        `SELECT v.* FROM claims c JOIN videos v USING (video_id)
+         WHERE c.run_id = ? AND v.status IN ('new','failed') ORDER BY c.rowid`,
+      )
+      .all(runId)
+      .map((row) => ({ ...row, evidence: this.evidenceFor(row.video_id) }));
   }
 
   addEvidence(

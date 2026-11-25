@@ -147,6 +147,30 @@ test("receive accepts one tokened form POST from 127.0.0.1 and imports it", asyn
   assert.match(cli(home, ["next"]).out, /hello there/);
 });
 
+test("next is idempotent within a run; current is read-only; long transcripts truncate", () => {
+  const home = freshHome();
+  const long = `WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n${"word ".repeat(5000)}\n`;
+  cli(home, ["import-scan"], payload(["8", "9"], [{ id: "8", vtt: long, source: "ASR" }]));
+  assert.equal(cli(home, ["lease", "acquire", "--holder", "a"]).code, 0);
+  const first = cli(home, ["next", "--limit", "1"]);
+  assert.match(first.out, /## 8 \(new, attempt 1\/3\)/);
+  assert.match(first.out, /\[truncated, \d+ chars; use `cli evidence 8` for the rest\]/);
+  const second = cli(home, ["next", "--limit", "1"]);
+  assert.match(second.out, /## 9 \(new, attempt 1\/3\)/);
+  assert.doesNotMatch(second.out, /## 8 /);
+  const current = cli(home, ["current"]);
+  assert.match(current.out, /## 8 \(new, attempt 1\/3\)/);
+  assert.match(current.out, /## 9 \(new, attempt 1\/3\)/);
+  assert.match(cli(home, ["current"]).out, /attempt 1\/3/);
+  const full = cli(home, ["evidence", "8"]);
+  assert.doesNotMatch(full.out, /truncated/);
+  assert.ok(full.out.length > 25_000);
+  assert.match(cli(home, ["next"]).out, /no eligible videos/);
+  cli(home, ["lease", "release", "--holder", "a"]);
+  cli(home, ["lease", "acquire", "--holder", "a"]);
+  assert.match(cli(home, ["next", "--limit", "1"]).out, /## 8 \(new, attempt 2\/3\)/);
+});
+
 test("a new ledger requires a collection before scanning", () => {
   const home = freshHome(false);
   assert.equal(cli(home, ["init"]).code, 0);

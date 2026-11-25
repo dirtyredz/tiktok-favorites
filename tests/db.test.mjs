@@ -200,3 +200,49 @@ test("evidence with frames is stored and counted", () => {
   assert.equal(db.fallbacksSince("2000-01-01"), 1);
   assert.throws(() => db.addEvidence("999", { kind: "caption", body: "x" }), /unknown video/);
 });
+
+test("attempts count once per video per run; a new run counts again; the cap still stops at 3", () => {
+  const db = ledger();
+  db.publishScan(scan(["1", "2", "3"]));
+  const first = db.acquireLease("h", 20).runId;
+  assert.deepEqual(
+    db.claimNext(2, first).map((row) => [row.video_id, row.attempts]),
+    [
+      ["1", 1],
+      ["2", 1],
+    ],
+  );
+  assert.deepEqual(
+    db.claimNext(2, first).map((row) => [row.video_id, row.attempts]),
+    [["3", 1]],
+  );
+  assert.deepEqual(db.claimNext(2, first), []);
+  assert.equal(db.video("1").attempts, 1);
+  assert.deepEqual(
+    db.currentClaims(first).map((row) => row.video_id),
+    ["1", "2", "3"],
+  );
+  db.mark("2", "unavailable", "gone");
+  assert.deepEqual(
+    db.currentClaims(first).map((row) => row.video_id),
+    ["1", "3"],
+  );
+  for (let run = 2; run <= ATTEMPT_CAP; run += 1) {
+    db.releaseLease("h");
+    const id = db.acquireLease("h", 20).runId;
+    assert.equal(db.claimNext(10, id).length, 2);
+  }
+  assert.equal(db.video("1").attempts, ATTEMPT_CAP);
+  db.releaseLease("h");
+  assert.deepEqual(db.claimNext(10, db.acquireLease("h", 20).runId), []);
+});
+
+test("currentClaims is read-only", () => {
+  const db = ledger();
+  db.publishScan(scan(["1"]));
+  const run = db.acquireLease("h", 20).runId;
+  db.claimNext(1, run);
+  db.currentClaims(run);
+  db.currentClaims(run);
+  assert.equal(db.video("1").attempts, 1);
+});
