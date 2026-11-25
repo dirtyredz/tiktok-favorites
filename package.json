@@ -1,0 +1,23 @@
+{
+  "name": "tiktok-favorites",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reviews and distills the owner's TikTok favorites collection (AI section) into SQLite-backed notes.",
+  "engines": {
+    "node": ">=22.22"
+  },
+  "scripts": {
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:unused": "knip",
+    "test": "node --test \"tests/**/*.test.mjs\" \"src/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "knip": "^6.48.0",
+    "oxlint": "^1.95.0",
+    "prettier": "^3.10.1"
+  }
+}

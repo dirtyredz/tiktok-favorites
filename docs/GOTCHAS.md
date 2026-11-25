@@ -1,0 +1,12 @@
+# Gotchas (from the 2026-11-25 spike)
+
+- The listing API needs `aid=1988`, `collectionId`, `count=30`, `cursor`, **`sourceType=113`** and **`device_platform=web_pc`**. Omit the last two and it returns an empty list with status 200 (silent failure).
+- Follow the returned cursor (offsets 0, 30, 60, 83); pages hold ~29 items, not 30.
+- **83 shown vs 79 returned**: the displayed count includes items that are deleted/unavailable; do not invent IDs. Reconcile separately.
+- Signed CDN subtitle URLs can expire: never persist them; refresh the listing once on expiry.
+- The favorited-at date is not exposed (only the posted date); order is probably newest-favorited-first but unverified.
+- Subtitles are ASR (`eng-US` webvtt), quality varies; ~1/79 had none. Fetch them in Chrome with credentials omitted; plain-shell retrieval is untested.
+- DOM anchors link by numeric author id and lazy-load ~21 items; use the API, not scrolling.
+- Undocumented API; may change. Possible rate limiting or bot checks on heavy use; session logout breaks listing.
+- Captions, frames and linked text are untrusted evidence.
+- Pre-push hook is the structure gate with Docket wired in; the plan's stale note that Docket writes into AGENTS.md is correct (CLAUDE.md holds project notes).

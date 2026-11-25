@@ -1,0 +1,8 @@
+.tmp/
+data/
+notes/
+node_modules/
+.structure-review-pending*
+.structure-review-paused
+.docket/
+/docs/digests/
