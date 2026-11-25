@@ -5,4 +5,7 @@ node_modules/
 .structure-review-pending*
 .structure-review-paused
 .docket/
+docs/plans/*.events.jsonl
+docs/plans/*.job.json
+docs/plans/*.stderr.log
 /docs/digests/

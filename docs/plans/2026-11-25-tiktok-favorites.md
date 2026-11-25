@@ -206,6 +206,10 @@ Confirm live collection enumeration, captionless handling, readable Markdown, gr
 - **Target:** Every returned ID accounted for; every distilled item has a grounded note; zero repeated distillations; captionless evidence path exercised when available; answer citations resolve; unavailable-browser run terminates without owner interaction.
 - **Baseline:** feature absent at 1b85498 (greenfield: no review entry point, empty ledger); nothing to measure pre-change. The validator records "feature unavailable" on that SHA.
 
+### Validation result
+
+Validator compare PASS 7/7 on a copy of live data, 2026-11-25 (SHA 904f355). Caveats: sampled 8 notes, no fresh-SHA multi-run backfill, unavailable-browser leg run via CLI steps rather than a lead dispatch. Sign-off FAIL on those caveats; resolution pending with Skippy.
+
 ## Docs
 
 - `STRUCTURE.md`: enforced Layout bullets, module boundaries and standard wrapper versions.

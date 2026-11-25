@@ -1,6 +1,8 @@
 # Features
 
-Built (slices 1-3, `work/slice-a`; not yet run end to end on the live collection):
+Built and run live (2026-11-25): scan of the owner's AI collection complete (79 returned of 83 shown, 78 with captions); backfill 78 distilled, 1 failed (`9000000000000000002`, a 4 s clip that needs visuals; deliberately left failed, no reopen command); captionless fallback ran live (28 s, whisper + 8 frames); independent validator compare PASS at 904f355. Remaining post-apply: Skippy's daily schedule `tiktok-favorites-daily` (9:00 AM CT, first run 2026-11-26) and checking its first scheduled run in the SQLite run table (`node src/cli.mjs status`).
+
+Features:
 
 - **Collection scan** through the signed-in Chrome: `cli receive` prints a page snippet; the page lists the
   collection (returned cursor, ~1 s pacing, statusCode / repeated-cursor checks), fetches needed captions
