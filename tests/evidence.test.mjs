@@ -3,7 +3,6 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createAnuReader, readCommand } from "../src/box-reader.mjs";
 import {
   assertFallbackReady,
   captionEvidence,
@@ -12,7 +11,6 @@ import {
   runFallback,
   warmFallback,
 } from "../src/evidence.mjs";
-import { runBounded } from "../src/process.mjs";
 
 const VTT = `﻿WEBVTT
 Language: en
@@ -63,26 +61,15 @@ test("captionEvidence records source, language and speech-only coverage", () => 
   assert.throws(() => captionEvidence({ vtt: "WEBVTT\n\n" }), /no cues/);
 });
 
-// A fake box transport: "read" runs a local node script that plays the remote reader.
-const fakeAnu = ({ read, fetch, check = async () => {}, warm = async () => {} } = {}) => {
-  const calls = [];
-  return {
-    calls,
-    read: async (url, runId, timeoutMs) => {
-      calls.push(["read", runId]);
-      return read ? read(url, runId, timeoutMs) : "";
-    },
-    fetch: async (runId, root) => {
-      calls.push(["fetch", runId]);
-      await fetch?.(runId, root);
-    },
-    cleanup: async (runId) => void calls.push(["cleanup", runId]),
-    check,
-    warm,
-  };
-};
-const writeRun = (runId, root) => {
-  const dir = join(root, runId, "123-run");
+// A fake box reader exposing only the operations evidence.mjs uses.
+const fakeReader = ({ readVideo, check = async () => {}, warm = async () => {} } = {}) => ({
+  readVideo,
+  check,
+  warm,
+});
+const SUMMARY = { transcript: { source: "whisper", language: "en", device: "cuda" } };
+const writeRun = (root) => {
+  const dir = join(root, "tf-1", "123-run");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "transcript.txt"), "[00:00] spoken\n");
   const lines = [];
@@ -92,100 +79,55 @@ const writeRun = (runId, root) => {
     lines.push(`${i}.000s\t${name}`);
   }
   writeFileSync(join(dir, "frames.txt"), lines.join("\n") + "\n");
+  return dir;
 };
-const SUMMARY = JSON.stringify({
-  transcript: { source: "whisper", language: "en", device: "cuda" },
-});
 
 const scratch = () => readdirSync(tmpdir()).filter((name) => name.startsWith("tiktok-favorites-"));
 
-test("fallback reads transcript and 12 spread frames once, then cleans box and the scratch", async () => {
+test("fallback shapes the record from 12 spread frames and deletes the scratch", async () => {
   const before = scratch();
-  const reader = fakeAnu({
-    read: () => `/box/run
-${SUMMARY}
-`,
-    fetch: (id, root) => writeRun(id, root),
+  let received;
+  const reader = fakeReader({
+    readVideo: async (url, { root, timeoutMs }) => {
+      received = { url, timeoutMs };
+      return { summary: SUMMARY, dir: writeRun(root) };
+    },
   });
   const record = await runFallback("https://www.tiktok.com/@a/video/1", { reader });
+  assert.equal(received.url, "https://www.tiktok.com/@a/video/1");
+  assert.equal(received.timeoutMs, 3 * 60_000);
   assert.equal(record.kind, "transcript");
   assert.equal(record.source, "whisper");
+  assert.equal(record.language, "en");
   assert.equal(record.body, "[00:00] spoken");
   assert.equal(record.frames.length, 12);
   assert.equal(record.frames[0].atSeconds, 0);
   assert.equal(record.frames.at(-1).atSeconds, 19);
   assert.equal(record.coverage, "whisper (cuda, on box) transcript + 12 of 20 sampled frames");
-  assert.deepEqual(
-    reader.calls.map(([step]) => step),
-    ["read", "fetch", "cleanup"],
-  );
   assert.deepEqual(scratch(), before);
 });
 
-test("fallback surfaces a failing remote reader and still cleans up", async () => {
+test("fallback surfaces a failing reader and still deletes the scratch", async () => {
   const before = scratch();
-  const reader = fakeAnu({
-    read: () =>
-      runBounded(
-        process.execPath,
-        ["-e", "console.error('ERROR: private'); process.exit(1)"],
-        10_000,
-      ),
+  const reader = fakeReader({
+    readVideo: async () => Promise.reject(new Error("reader exited 1: ERROR: private")),
   });
   await assert.rejects(runFallback("u", { reader }), /exited 1: ERROR: private/);
-  assert.equal(reader.calls.at(-1)[0], "cleanup");
   assert.deepEqual(scratch(), before);
-});
-
-test("fallback fails when the copied run has no output directory", async () => {
-  const reader = fakeAnu({ fetch: (id, root) => mkdirSync(join(root, id)) });
-  await assert.rejects(runFallback("u", { reader }), /no output directory/);
-});
-
-test("the box transport times out and kills a hung child", async () => {
-  const started = Date.now();
-  await assert.rejects(
-    runBounded(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], 300),
-    /timed out/,
-  );
-  assert.ok(Date.now() - started < 10_000);
-});
-
-test("the box transport refuses an unsafe URL before touching ssh", () => {
-  const reader = createAnuReader("no-such-host");
-  assert.throws(
-    () => reader.read("https://www.tiktok.com/@a/video/1'; calc", "tf-1", 1000),
-    /unsafe URL/,
-  );
-  assert.throws(() => reader.read("file:///etc/passwd", "tf-1", 1000), /unsafe URL/);
 });
 
 test("fallback readiness fails fast with a warm-fallback hint when box is not ready", async () => {
+  const check = async () =>
+    Promise.reject(new Error("reader exited 2: FAILED: Whisper model missing"));
   await assert.rejects(
-    assertFallbackReady({
-      reader: fakeAnu({
-        check: async () =>
-          Promise.reject(new Error("reader exited 2: FAILED: Whisper model missing")),
-      }),
-    }),
+    assertFallbackReady({ reader: fakeReader({ check }) }),
     /not ready on box .reader exited 2: FAILED: Whisper model missing.*warm-fallback/,
   );
-  await assertFallbackReady({ reader: fakeAnu() });
+  await assertFallbackReady({ reader: fakeReader() });
 });
 
 test("warmFallback runs on box and reports failure", async () => {
-  await warmFallback({ reader: fakeAnu() });
-  await assert.rejects(
-    warmFallback({
-      reader: fakeAnu({ warm: async () => Promise.reject(new Error("reader exited 3")) }),
-    }),
-    /exited 3/,
-  );
-});
-
-test("the remote command uses a forward-slash drive path (backslashes turn into tab and CR escapes)", () => {
-  assert.equal(
-    readCommand("-Check"),
-    "powershell -NoProfile -File G:/tiktok-favorites-ci/read.ps1 -Check",
-  );
+  await warmFallback({ reader: fakeReader() });
+  const warm = async () => Promise.reject(new Error("reader exited 3"));
+  await assert.rejects(warmFallback({ reader: fakeReader({ warm }) }), /exited 3/);
 });

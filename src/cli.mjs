@@ -22,6 +22,7 @@ import {
 import { writeDigests } from "./digest.mjs";
 import { formatLatest, formatNote } from "./query.mjs";
 import { receiveOnce } from "./receiver.mjs";
+import { transcribeUrl } from "./transcribe.mjs";
 
 process.removeAllListeners("warning");
 process.on("warning", (warning) => {
@@ -31,6 +32,7 @@ const { openDb, ATTEMPT_CAP } = await import("./db.mjs");
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const QUIET_STOP = 3;
+const TRANSCRIBE_FAILED = 2;
 const TRANSCRIPT_PRINT_LIMIT = 12_000;
 const USAGE = `usage: cli.mjs <command>
   init [--collection-url URL]      create the database; store the collection identity
@@ -41,6 +43,7 @@ const USAGE = `usage: cli.mjs <command>
   evidence <id>                    print the full stored evidence for a video (next truncates long transcripts)
   add-evidence <id> [--source S]   store WebVTT or plain transcript text from stdin
   fallback <id>                    captionless fallback read on box over ssh (never local) (<=2 per run, 3 min; needs warm-fallback once)
+  transcribe <url>                 one-shot for hooks: read a TikTok on box, no ledger; stdout = DIR/SOURCE/LANGUAGE/COVERAGE/TRANSCRIPT/FRAMES block, frames in a temp dir the caller deletes; exit 2 if box cannot do it
   warm-fallback                    one-time, on box: prepare the reader environment and Whisper models (online there)
   frames <id>                      write stored fallback frames to .tmp/frames/<id>/ for viewing
   save-note <id>                   store the note from stdin and mark distilled (atomic), then export it
@@ -83,16 +86,16 @@ const { values: opts, positionals } = parseArgs({
 });
 
 const home = resolve(opts.home ?? process.env.TIKTOK_FAVORITES_HOME ?? REPO);
-const ledger = openDb(join(home, "data", "favorites.sqlite"));
 const [command, ...rest] = positionals;
+const ledger = command === "transcribe" ? null : openDb(join(home, "data", "favorites.sqlite"));
 
 try {
   process.exitCode = (await dispatch(command, rest)) ?? 0;
 } catch (error) {
   console.error(`ERROR: ${error.message}`);
-  process.exitCode = 1;
+  process.exitCode = command === "transcribe" ? TRANSCRIBE_FAILED : 1;
 } finally {
-  ledger.close();
+  ledger?.close();
 }
 
 async function dispatch(name, args) {
@@ -114,6 +117,8 @@ async function dispatch(name, args) {
       return addEvidence(requireId(args[0]));
     case "fallback":
       return fallback(requireId(args[0]));
+    case "transcribe":
+      return transcribe(args[0]);
     case "warm-fallback":
       return warm();
     case "frames":
@@ -154,6 +159,12 @@ async function dispatch(name, args) {
       console.log(USAGE);
       return name ? 1 : 0;
   }
+}
+
+async function transcribe(url) {
+  if (!url) throw new Error("usage: transcribe <tiktok-url>");
+  const { text } = await transcribeUrl(url);
+  print(text);
 }
 
 function print(text) {

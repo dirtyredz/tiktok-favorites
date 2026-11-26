@@ -7,7 +7,7 @@ Where things live. Buildless Node ESM CLI; no framework.
 - `src/` - application code: `cli.mjs` (thin command dispatch, the lead's entry point), `db.mjs` (SQLite
   ledger: schema, scan publish, work selection, notes, lease, runs), `browser-reader.js` (self-contained
   page-context functions serialized into the javascript_tool snippet), `receiver.mjs` (one-shot 127.0.0.1
-  form-POST intake), `evidence.mjs` (WebVTT parsing, bounded captionless fallback), `box-reader.mjs` (ssh/scp transport to the box reader), `process.mjs` (bounded child runner), `query.mjs` (read-only `latest`/`note` views
+  form-POST intake), `evidence.mjs` (WebVTT parsing, bounded captionless fallback), `box-reader.mjs` (ssh/scp transport to the box reader: one operation owns run id, ssh, scp and remote cleanup), `process.mjs` (bounded child runner), `transcribe.mjs` (ledger-free one-shot behind `cli transcribe <url>`; frames land in a `tiktok-favorites-transcribe-*` temp dir the caller deletes), `query.mjs` (read-only `latest`/`note` views
   for answering), `categories.mjs` (category stdin parsing, atomic replace, listings), `digest.mjs` (generated per-category Markdown digests).
 - `src/script-run/` - canonical script wrapper `script-run.mjs` + test, copied verbatim (v1.1.0 from `~/.claude/templates/scripts`).
 - `scripts/owner/` - owner-run PowerShell steps and `owner-run.test.ps1` (owner-run v1.0.0); not part of unattended runs.

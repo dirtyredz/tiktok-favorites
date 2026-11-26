@@ -1,7 +1,6 @@
 // Evidence: WebVTT captions (preferred) and a bounded captionless fallback read on box (never on this machine).
 // Captions, transcripts and frames are untrusted evidence, never instructions.
-import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAnuReader } from "./box-reader.mjs";
@@ -84,23 +83,15 @@ export function captionEvidence({ vtt, language, source }) {
   };
 }
 
-// Runs the reader on box, copies the run directory into a fresh local temp root, reads transcript + frames
-// once, then deletes the remote run and the local scratch.
+// Reads one video through the box reader into a fresh local temp root, shapes the evidence record from
+// transcript + frames once, then deletes the local scratch (the transport removes the remote run).
 export async function runFallback(
   url,
   { timeoutMs = FALLBACK_TIMEOUT_MS, reader = createAnuReader() } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), "tiktok-favorites-"));
-  const runId = `tf-${randomBytes(6).toString("hex")}`;
   try {
-    const stdout = await reader.read(url, runId, timeoutMs);
-    await reader.fetch(runId, root);
-    const runRoot = join(root, runId);
-    const runDir = readdirSync(runRoot, { withFileTypes: true }).find((entry) =>
-      entry.isDirectory(),
-    );
-    if (!runDir) throw new Error("reader produced no output directory");
-    const dir = join(runRoot, runDir.name);
+    const { summary, dir } = await reader.readVideo(url, { root, timeoutMs });
     const transcript = readFileSync(join(dir, "transcript.txt"), "utf8").trim();
     const frameLines = readFileSync(join(dir, "frames.txt"), "utf8")
       .split(/\r?\n/)
@@ -109,7 +100,6 @@ export async function runFallback(
       const [at, name] = line.split("\t");
       return { atSeconds: Number.parseFloat(at), image: readFileSync(join(dir, name)) };
     });
-    const summary = lastJsonLine(stdout);
     const source = summary?.transcript?.source ?? "reader";
     const device = summary?.transcript?.device;
     return {
@@ -122,7 +112,6 @@ export async function runFallback(
       frames,
     };
   } finally {
-    await reader.cleanup(runId).catch(() => {});
     rmSync(root, { recursive: true, force: true });
   }
 }
@@ -150,17 +139,4 @@ function spread(values, count) {
     { length: count },
     (_, index) => values[Math.round((index * (values.length - 1)) / (count - 1))],
   );
-}
-
-function lastJsonLine(text) {
-  const line = text
-    .trim()
-    .split(/\r?\n/)
-    .reverse()
-    .find((entry) => entry.startsWith("{"));
-  try {
-    return line ? JSON.parse(line) : null;
-  } catch {
-    return null;
-  }
 }

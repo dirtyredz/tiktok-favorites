@@ -171,6 +171,27 @@ test("next is idempotent within a run; current is read-only; long transcripts tr
   assert.match(cli(home, ["next", "--limit", "1"]).out, /## 8 \(new, attempt 2\/3\)/);
 });
 
+test("transcribe exits 2 with one stderr line and empty stdout when box is unreachable, no ledger created", () => {
+  const home = freshHome(false);
+  const result = spawnSync(
+    process.execPath,
+    [CLI, "--home", home, "transcribe", "https://www.tiktok.com/@a/video/1"],
+    { encoding: "utf8", env: { ...process.env, TIKTOK_ANU_HOST: "no-such-host.invalid" } },
+  );
+  assert.equal(result.status, 2);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr.trim(), /^ERROR: fallback not ready on box/);
+  assert.equal(result.stderr.trim().split("\n").length, 1);
+  assert.equal(existsSync(join(home, "data")), false);
+});
+
+test("transcribe without a URL exits 2", () => {
+  const result = cli(freshHome(false), ["transcribe"]);
+  assert.equal(result.code, 2);
+  assert.equal(result.out, "");
+  assert.match(result.err, /usage: transcribe/);
+});
+
 test("a new ledger requires a collection before scanning", () => {
   const home = freshHome(false);
   assert.equal(cli(home, ["init"]).code, 0);
