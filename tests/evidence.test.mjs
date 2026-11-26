@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createAnuReader } from "../src/box-reader.mjs";
+import { createAnuReader, readCommand } from "../src/box-reader.mjs";
 import {
   assertFallbackReady,
   captionEvidence,
@@ -180,5 +180,12 @@ test("warmFallback runs on box and reports failure", async () => {
       reader: fakeAnu({ warm: async () => Promise.reject(new Error("reader exited 3")) }),
     }),
     /exited 3/,
+  );
+});
+
+test("the remote command uses a forward-slash drive path (backslashes turn into tab and CR escapes)", () => {
+  assert.equal(
+    readCommand("-Check"),
+    "powershell -NoProfile -File G:/tiktok-favorites-ci/read.ps1 -Check",
   );
 });

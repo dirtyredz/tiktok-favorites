@@ -4,15 +4,17 @@ import { runBounded } from "./process.mjs";
 
 export const ANU_HOST = process.env.TIKTOK_ANU_HOST || "box";
 const REMOTE_DIR = "G:/tiktok-favorites-ci";
-const REMOTE_READ = "G:\tiktok-favorites-ci\read.ps1";
+const REMOTE_READ = "G:/tiktok-favorites-ci/read.ps1";
 const SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "LogLevel=ERROR"];
 const SAFE_URL = /^https:\/\/[A-Za-z0-9./_?=&%@~+-]+$/;
 const FETCH_TIMEOUT_MS = 60_000;
 const CLEANUP_TIMEOUT_MS = 30_000;
 const CHECK_TIMEOUT_MS = 60_000;
 
+export const readCommand = (tail) => `powershell -NoProfile -File ${REMOTE_READ} ${tail}`;
+
 function remote(host, tail, timeoutMs) {
-  const command = `powershell -NoProfile -File ${REMOTE_READ} ${tail}`;
+  const command = readCommand(tail);
   return runBounded("ssh", [...SSH_OPTIONS, host, command], timeoutMs);
 }
 
