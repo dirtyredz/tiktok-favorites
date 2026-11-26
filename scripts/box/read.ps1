@@ -50,9 +50,9 @@ if ($Check) {
   foreach ($exe in 'uv', 'ffmpeg', 'ffprobe') {
     if (-not (Test-Path "$bin\$exe.exe")) { Fail "$exe is missing on box; run scripts/box/setup.ps1" }
   }
-  if (-not (Test-Path $modelDir)) { Fail 'Whisper model missing on box; run `cli warm-fallback`' }
+  if (-not (Test-Path $modelDir)) { Fail 'Whisper model missing on box; run cli warm-fallback' }
   & uv run --offline --script "$work\reader\watch.py" --help | Out-Null
-  if ($LASTEXITCODE -ne 0) { Fail "offline uv environment cannot start (exit $LASTEXITCODE); run `cli warm-fallback`" }
+  if ($LASTEXITCODE -ne 0) { Fail "offline uv environment cannot start (exit $LASTEXITCODE); run cli warm-fallback" }
   exit 0
 }
 
