@@ -16,11 +16,12 @@ Read `STRUCTURE.md` (layout), `docs/GOTCHAS.md` (API traps) and `docs/plans/2026
 - `node --test src/script-run/script-run.test.mjs`
 - App: `node src/cli.mjs <command>` (no command prints usage; `--home DIR` for a scratch store). Lead workflows:
   `agents/review-favorites.md` (review; `next` claims once per run, `current` re-lists the claimed batch,
-  `evidence <id>` prints a full transcript, `warm-fallback` prepares the captionless reader once),
+  `evidence <id>` prints a full transcript, `warm-fallback` prepares the captionless reader on box once; the reader runs on box, never on local-pc),
   `agents/answer-favorites.md` (answer via `latest` / `note <id>` / `list --category C`, no browser),
   `agents/categorize-favorites.md` (`uncategorized`, `categorize <id>` with line-based stdin, `categories`).
   `digest [--out DIR]` regenerates `docs/digests/*.md` (generated tracked exports, never hand-edited; every scheduled run ends with it). Schedule: weekly Mondays 9:00 AM CT; runs never notify the owner.
 - `powershell -NoProfile -File scripts/owner/owner-run.test.ps1` (run from any directory)
+- `powershell -NoProfile -File scripts/box/setup.ps1 [-DryRun]` - deploy/refresh the box reader (idempotent; needs `ssh box`)
 
 Fast gate = lint + format:check + check:unused + test.
 

@@ -25,12 +25,16 @@
   following batch) and never re-counts it, so re-reading cannot burn the 3-attempt cap. `current` re-lists the
   run's claimed unfinished videos read-only; `next` prints transcripts truncated at 12,000 chars with a marker
   and `evidence <id>` prints the full text. Without a lease `next` still counts every call.
-- **Fallback cap stays 3 min with `--offline`** (measured 2026-11-25, 28 s captionless video, CUDA RTX 4050): warm
-  36 s total (Whisper 21 s); first use after the model landed in the cache 157 s (Whisper 141 s: cold model/CUDA
-  load); `uv --offline` env resolve 0.3 s. The earlier 180 s timeout was the first-use model download (1.6 GB,
-  Hugging Face, not covered by uv `--offline`). `fallback` now checks readiness first (model cache present,
-  offline env starts, 30 s cap) and says "run `cli warm-fallback` once"; `warm-fallback` (online, 20 min cap,
-  `scripts/fallback/warm.py`) resolves the env and downloads the CUDA and CPU Whisper models (~2 min measured).
+- **Transcription runs on box, never on local-pc** (owner ask 2026-11-25): the captionless fallback runs the whole
+  reader (`watch.py`: yt-dlp + ffmpeg + faster-whisper, CUDA RTX 2060) on box over `ssh box` (alias `box`; override
+  with env `TIKTOK_ANU_HOST`, e.g. `box-byname`). `src/box-reader.mjs` is the transport (ssh `read.ps1`, scp the run
+  dir back into the existing temp root, remote cleanup); the reader copies live in `scripts/box/reader/` and are
+  deployed by `scripts/box/setup.ps1` into `G:/tiktok-favorites-ci/` (tools in `C:/Tools/tiktok-favorites-ci/`),
+  BelowNormal, runs pruned after 1 day. No local fallback: if ssh, the tools, the model cache or the uv env are
+  missing the fallback fails loudly ("run `cli warm-fallback`") and the video is not marked failed. local-pc has no
+  uv/Whisper/HF cache; the reader still gets no cookies. **Cap stays 3 min** (measured earlier on a local RTX 4050:
+  warm 36 s, first use after the model landed 157 s from cold CUDA load); `warm-fallback` (20 min cap) does the
+  one-time uv env and model download on box, so the first real run is not a download.
 - **Categories** (2026-11-25, owner ask): `reminder` (remember/do), `harness` (improve the Claude harness,
   workflows, hooks, tooling), `build-idea` (a cool thing to build), `learn` (reference). One primary plus optional
   secondaries; `harness`/`build-idea` require an action line. `categorize` takes **line-based stdin**

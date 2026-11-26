@@ -40,8 +40,8 @@ const USAGE = `usage: cli.mjs <command>
   current                          re-print this run's claimed, unfinished videos (read-only, no attempt)
   evidence <id>                    print the full stored evidence for a video (next truncates long transcripts)
   add-evidence <id> [--source S]   store WebVTT or plain transcript text from stdin
-  fallback <id>                    captionless fallback via the TikTok reader (<=2 per run, 3 min; needs warm-fallback once)
-  warm-fallback                    one-time, online: prepare the fallback reader's dependencies and Whisper models
+  fallback <id>                    captionless fallback read on box over ssh (never local) (<=2 per run, 3 min; needs warm-fallback once)
+  warm-fallback                    one-time, on box: prepare the reader environment and Whisper models (online there)
   frames <id>                      write stored fallback frames to .tmp/frames/<id>/ for viewing
   save-note <id>                   store the note from stdin and mark distilled (atomic), then export it
   mark <id> <status> [--error M]   set failed/unavailable/skipped/new
@@ -351,7 +351,7 @@ async function fallback(id) {
 }
 
 async function warm() {
-  print("warming the fallback reader (downloads dependencies and models; up to 20 min)");
+  print("warming the fallback reader on box (downloads dependencies and models; up to 20 min)");
   try {
     await warmFallback();
   } catch (error) {

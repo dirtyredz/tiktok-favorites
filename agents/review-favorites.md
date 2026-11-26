@@ -47,7 +47,7 @@ Exit code 3 means "quiet stop": log nothing more, then go straight to the final 
    that. Long transcripts print truncated at ~12,000 chars with a marker; `cli evidence <id>` prints the
    full text. For each video:
    - **Transcript present** -> distil it (step 6).
-   - **`evidence: NONE (no subtitles)`** -> `cli fallback <id>` (at most 2 per run, see the cap in `docs/DECISIONS.md`; run `cli warm-fallback` once if it says the environment is not ready; it
+   - **`evidence: NONE (no subtitles)`** -> `cli fallback <id>` (at most 2 per run, see the cap in `docs/DECISIONS.md`; the reader runs on box over ssh; run `cli warm-fallback` once if it says the environment is not ready; it
      prints the transcript; `cli frames <id>` writes the stored frames to `.tmp/frames/<id>/` to view).
      Exit 3 = fallback budget used; leave the video for the next run.
    - **`evidence: NONE yet (has subtitles)`** -> leave it; the next `receive` round fetches it.

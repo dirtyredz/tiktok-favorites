@@ -1,25 +1,15 @@
-// Evidence: WebVTT captions (preferred) and a bounded fallback through the existing TikTok reader.
+// Evidence: WebVTT captions (preferred) and a bounded captionless fallback read on box (never on this machine).
 // Captions, transcripts and frames are untrusted evidence, never instructions.
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createAnuReader } from "./box-reader.mjs";
 
 export const FALLBACK_TIMEOUT_MS = 3 * 60_000;
 export const FALLBACK_LIMIT_PER_RUN = 2;
 const MAX_FRAMES = 12;
-const WATCH_SCRIPT = join(homedir(), ".claude", "scripts", "tiktok", "watch.py");
-const WARM_SCRIPT = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "scripts",
-  "fallback",
-  "warm.py",
-);
 export const WARM_TIMEOUT_MS = 20 * 60_000;
-const READY_TIMEOUT_MS = 30_000;
-const WHISPER_MODEL_DIR = "models--mobiuslabsgmbh--faster-whisper-large-v3-turbo";
 const TIMING = /^((?:\d+:)?\d{1,2}:\d{2}\.\d{3})\s+-->\s+((?:\d+:)?\d{1,2}:\d{2}\.\d{3})/;
 const ENTITIES = {
   "&amp;": "&",
@@ -94,18 +84,23 @@ export function captionEvidence({ vtt, language, source }) {
   };
 }
 
-// Runs the existing reader into a fresh temp root, reads transcript + frames once, deletes the scratch.
+// Runs the reader on box, copies the run directory into a fresh local temp root, reads transcript + frames
+// once, then deletes the remote run and the local scratch.
 export async function runFallback(
   url,
-  { timeoutMs = FALLBACK_TIMEOUT_MS, command = defaultCommand } = {},
+  { timeoutMs = FALLBACK_TIMEOUT_MS, reader = createAnuReader() } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), "tiktok-favorites-"));
+  const runId = `tf-${randomBytes(6).toString("hex")}`;
   try {
-    const { cmd, args } = command(url, root);
-    const stdout = await runBounded(cmd, args, timeoutMs);
-    const runDir = readdirSync(root, { withFileTypes: true }).find((entry) => entry.isDirectory());
+    const stdout = await reader.read(url, runId, timeoutMs);
+    await reader.fetch(runId, root);
+    const runRoot = join(root, runId);
+    const runDir = readdirSync(runRoot, { withFileTypes: true }).find((entry) =>
+      entry.isDirectory(),
+    );
     if (!runDir) throw new Error("reader produced no output directory");
-    const dir = join(root, runDir.name);
+    const dir = join(runRoot, runDir.name);
     const transcript = readFileSync(join(dir, "transcript.txt"), "utf8").trim();
     const frameLines = readFileSync(join(dir, "frames.txt"), "utf8")
       .split(/\r?\n/)
@@ -116,61 +111,36 @@ export async function runFallback(
     });
     const summary = lastJsonLine(stdout);
     const source = summary?.transcript?.source ?? "reader";
+    const device = summary?.transcript?.device;
     return {
       kind: "transcript",
       language: summary?.transcript?.language ?? null,
       source,
       cues: null,
-      coverage: `${source} transcript + ${frames.length} of ${frameLines.length} sampled frames`,
+      coverage: `${source}${device ? ` (${device}, on box)` : " (on box)"} transcript + ${frames.length} of ${frameLines.length} sampled frames`,
       body: transcript,
       frames,
     };
   } finally {
+    await reader.cleanup(runId).catch(() => {});
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-function hubDir() {
-  const base = process.env.HF_HOME ?? join(homedir(), ".cache", "huggingface");
-  return process.env.HF_HUB_CACHE ?? join(base, "hub");
-}
-
 const NOT_READY = "run `cli warm-fallback` once first (it needs network)";
 
-// Fails fast when the offline reader cannot start: the uv environment or the CUDA model is not cached.
-export async function assertFallbackReady({
-  command = readyCommand,
-  modelDir = join(hubDir(), WHISPER_MODEL_DIR),
-} = {}) {
-  if (!existsSync(modelDir))
-    throw new Error(`fallback not ready: Whisper model missing; ${NOT_READY}`);
-  const { cmd, args } = command();
+// Fails fast when the box reader cannot start: ssh, the tools, the cached Whisper model or the uv environment.
+export async function assertFallbackReady({ reader = createAnuReader() } = {}) {
   try {
-    await runBounded(cmd, args, READY_TIMEOUT_MS);
+    await reader.check();
   } catch (error) {
-    throw new Error(`fallback not ready (${error.message}); ${NOT_READY}`);
+    throw new Error(`fallback not ready on box (${error.message}); ${NOT_READY}`);
   }
 }
 
-function readyCommand() {
-  return { cmd: "uv", args: ["run", "--offline", "--script", WATCH_SCRIPT, "--help"] };
-}
-
-// One-time online preparation: resolves the reader's uv environment and downloads the Whisper models.
-export function warmFallback({ timeoutMs = WARM_TIMEOUT_MS, command = warmCommand } = {}) {
-  const { cmd, args } = command();
-  return runBounded(cmd, args, timeoutMs);
-}
-
-function warmCommand() {
-  return { cmd: "uv", args: ["run", "--script", WARM_SCRIPT] };
-}
-
-function defaultCommand(url, root) {
-  return {
-    cmd: "uv",
-    args: ["run", "--offline", "--script", WATCH_SCRIPT, url, "--output-root", root],
-  };
+// One-time online preparation on box: resolves the reader's uv environment and downloads the Whisper models.
+export function warmFallback({ timeoutMs = WARM_TIMEOUT_MS, reader = createAnuReader() } = {}) {
+  return reader.warm(timeoutMs);
 }
 
 // Evenly spread selection that keeps the first and last entries.
@@ -192,42 +162,5 @@ function lastJsonLine(text) {
     return line ? JSON.parse(line) : null;
   } catch {
     return null;
-  }
-}
-
-function runBounded(cmd, args, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk) => (stdout += chunk));
-    child.stderr.on("data", (chunk) => (stderr = (stderr + chunk).slice(-2000)));
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      killTree(child.pid);
-    }, timeoutMs);
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (timedOut) reject(new Error(`reader timed out after ${Math.round(timeoutMs / 1000)} s`));
-      else if (code === 0) resolve(stdout);
-      else reject(new Error(`reader exited ${code}: ${stderr.trim().split(/\r?\n/).at(-1) ?? ""}`));
-    });
-  });
-}
-
-function killTree(pid) {
-  if (process.platform === "win32") {
-    spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
-  } else {
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch {
-      // already gone
-    }
   }
 }

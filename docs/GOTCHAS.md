@@ -23,10 +23,12 @@
   returns its summary first and submits the form 100 ms later.
 - `node:sqlite` prints an ExperimentalWarning on Node 22; `src/cli.mjs` filters it (dynamic import of
   `db.mjs`). Tests that import `db.mjs` directly still show it on stderr.
-- The fallback runs `uv run --offline --script ~/.claude/scripts/tiktok/watch.py`. `--offline` only covers uv
-  packages: the Whisper model (1.6 GB) downloads from Hugging Face on first use and blew the 3-minute cap on
-  the first live run. Run `cli warm-fallback` once; `fallback` refuses with that hint if the model cache or the
-  offline env is missing, without marking the video failed.
+- The fallback runs on box (`ssh box` -> `G:/tiktok-favorites-ci/read.ps1`), not locally. `uv --offline` only covers
+  uv packages: the Whisper model (1.6 GB) downloads from Hugging Face on first use, so `cli warm-fallback` (run
+  once, executes on box) must precede the first fallback; `fallback` refuses with that hint if ssh, the tools, the
+  model cache or the offline env is missing, without marking the video failed. Git's `scp`/`ssh` read a Windows
+  drive path like `C:` as a host: pass local paths relative with a cwd. Redeploy reader changes with
+  `scripts/box/setup.ps1` (idempotent).
 - `cli next` once claimed and re-counted the same videos on every call (two videos hit 3/3 in one run). It now
   counts once per video per run and never re-serves a claimed video; use `cli current` to re-read the batch and
   `cli evidence <id>` for a transcript `next` truncated.

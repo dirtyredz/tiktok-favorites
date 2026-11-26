@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { createAnuReader } from "../src/box-reader.mjs";
 import {
   assertFallbackReady,
   captionEvidence,
@@ -11,6 +12,7 @@ import {
   runFallback,
   warmFallback,
 } from "../src/evidence.mjs";
+import { runBounded } from "../src/process.mjs";
 
 const VTT = `﻿WEBVTT
 Language: en
@@ -61,76 +63,122 @@ test("captionEvidence records source, language and speech-only coverage", () => 
   assert.throws(() => captionEvidence({ vtt: "WEBVTT\n\n" }), /no cues/);
 });
 
-const fakeReader = (script) => (url, root) => ({
-  cmd: process.execPath,
-  args: ["-e", script, url, root],
+// A fake box transport: "read" runs a local node script that plays the remote reader.
+const fakeAnu = ({ read, fetch, check = async () => {}, warm = async () => {} } = {}) => {
+  const calls = [];
+  return {
+    calls,
+    read: async (url, runId, timeoutMs) => {
+      calls.push(["read", runId]);
+      return read ? read(url, runId, timeoutMs) : "";
+    },
+    fetch: async (runId, root) => {
+      calls.push(["fetch", runId]);
+      await fetch?.(runId, root);
+    },
+    cleanup: async (runId) => void calls.push(["cleanup", runId]),
+    check,
+    warm,
+  };
+};
+const writeRun = (runId, root) => {
+  const dir = join(root, runId, "123-run");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "transcript.txt"), "[00:00] spoken\n");
+  const lines = [];
+  for (let i = 0; i < 20; i++) {
+    const name = `f_${i}.jpg`;
+    writeFileSync(join(dir, name), Buffer.from([i]));
+    lines.push(`${i}.000s\t${name}`);
+  }
+  writeFileSync(join(dir, "frames.txt"), lines.join("\n") + "\n");
+};
+const SUMMARY = JSON.stringify({
+  transcript: { source: "whisper", language: "en", device: "cuda" },
 });
-const writeOutput = `
-const { mkdirSync, writeFileSync } = require("node:fs");
-const { join } = require("node:path");
-const dir = join(process.argv[2], "123-run");
-mkdirSync(dir);
-writeFileSync(join(dir, "transcript.txt"), "[00:00] spoken\\n");
-const lines = [];
-for (let i = 0; i < 20; i++) { const name = "f_" + i + ".jpg"; writeFileSync(join(dir, name), Buffer.from([i])); lines.push(i + ".000s\\t" + name); }
-writeFileSync(join(dir, "frames.txt"), lines.join("\\n") + "\\n");
-console.log(dir);
-console.log(JSON.stringify({ transcript: { source: "whisper", language: "en" } }));
-`;
 
 const scratch = () => readdirSync(tmpdir()).filter((name) => name.startsWith("tiktok-favorites-"));
 
-test("fallback reads transcript and 12 spread frames once, then deletes the scratch", async () => {
+test("fallback reads transcript and 12 spread frames once, then cleans box and the scratch", async () => {
   const before = scratch();
-  const record = await runFallback("https://www.tiktok.com/@a/video/1", {
-    command: fakeReader(writeOutput),
+  const reader = fakeAnu({
+    read: () => `/box/run
+${SUMMARY}
+`,
+    fetch: (id, root) => writeRun(id, root),
   });
+  const record = await runFallback("https://www.tiktok.com/@a/video/1", { reader });
   assert.equal(record.kind, "transcript");
   assert.equal(record.source, "whisper");
   assert.equal(record.body, "[00:00] spoken");
   assert.equal(record.frames.length, 12);
   assert.equal(record.frames[0].atSeconds, 0);
   assert.equal(record.frames.at(-1).atSeconds, 19);
-  assert.match(record.coverage, /12 of 20 sampled frames/);
+  assert.equal(record.coverage, "whisper (cuda, on box) transcript + 12 of 20 sampled frames");
+  assert.deepEqual(
+    reader.calls.map(([step]) => step),
+    ["read", "fetch", "cleanup"],
+  );
   assert.deepEqual(scratch(), before);
 });
 
-test("fallback times out, kills the child and still deletes the scratch", async () => {
+test("fallback surfaces a failing remote reader and still cleans up", async () => {
   const before = scratch();
+  const reader = fakeAnu({
+    read: () =>
+      runBounded(
+        process.execPath,
+        ["-e", "console.error('ERROR: private'); process.exit(1)"],
+        10_000,
+      ),
+  });
+  await assert.rejects(runFallback("u", { reader }), /exited 1: ERROR: private/);
+  assert.equal(reader.calls.at(-1)[0], "cleanup");
+  assert.deepEqual(scratch(), before);
+});
+
+test("fallback fails when the copied run has no output directory", async () => {
+  const reader = fakeAnu({ fetch: (id, root) => mkdirSync(join(root, id)) });
+  await assert.rejects(runFallback("u", { reader }), /no output directory/);
+});
+
+test("the box transport times out and kills a hung child", async () => {
   const started = Date.now();
   await assert.rejects(
-    runFallback("u", { timeoutMs: 300, command: fakeReader("setTimeout(() => {}, 60000)") }),
+    runBounded(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], 300),
     /timed out/,
   );
   assert.ok(Date.now() - started < 10_000);
-  assert.deepEqual(scratch(), before);
 });
 
-test("fallback surfaces a failing reader", async () => {
-  await assert.rejects(
-    runFallback("u", { command: fakeReader("console.error('ERROR: private'); process.exit(1)") }),
-    /exited 1: ERROR: private/,
+test("the box transport refuses an unsafe URL before touching ssh", () => {
+  const reader = createAnuReader("no-such-host");
+  assert.throws(
+    () => reader.read("https://www.tiktok.com/@a/video/1'; calc", "tf-1", 1000),
+    /unsafe URL/,
   );
+  assert.throws(() => reader.read("file:///etc/passwd", "tf-1", 1000), /unsafe URL/);
 });
 
-const nodeCommand = (script) => () => ({ cmd: process.execPath, args: ["-e", script] });
-
-test("fallback readiness fails fast with a warm-fallback hint when the model is missing", async () => {
+test("fallback readiness fails fast with a warm-fallback hint when box is not ready", async () => {
   await assert.rejects(
-    assertFallbackReady({ command: nodeCommand("0"), modelDir: join(tmpdir(), "no-such-model") }),
-    /Whisper model missing; run `cli warm-fallback`/,
+    assertFallbackReady({
+      reader: fakeAnu({
+        check: async () =>
+          Promise.reject(new Error("reader exited 2: FAILED: Whisper model missing")),
+      }),
+    }),
+    /not ready on box .reader exited 2: FAILED: Whisper model missing.*warm-fallback/,
   );
+  await assertFallbackReady({ reader: fakeAnu() });
 });
 
-test("fallback readiness fails when the offline environment cannot start, passes when it can", async () => {
+test("warmFallback runs on box and reports failure", async () => {
+  await warmFallback({ reader: fakeAnu() });
   await assert.rejects(
-    assertFallbackReady({ command: nodeCommand("process.exit(2)"), modelDir: tmpdir() }),
-    /not ready .reader exited 2.*warm-fallback/,
+    warmFallback({
+      reader: fakeAnu({ warm: async () => Promise.reject(new Error("reader exited 3")) }),
+    }),
+    /exited 3/,
   );
-  await assertFallbackReady({ command: nodeCommand("0"), modelDir: tmpdir() });
-});
-
-test("warmFallback runs its command and reports failure", async () => {
-  await warmFallback({ command: nodeCommand("0") });
-  await assert.rejects(warmFallback({ command: nodeCommand("process.exit(3)") }), /exited 3/);
 });

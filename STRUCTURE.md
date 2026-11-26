@@ -7,11 +7,11 @@ Where things live. Buildless Node ESM CLI; no framework.
 - `src/` - application code: `cli.mjs` (thin command dispatch, the lead's entry point), `db.mjs` (SQLite
   ledger: schema, scan publish, work selection, notes, lease, runs), `browser-reader.js` (self-contained
   page-context functions serialized into the javascript_tool snippet), `receiver.mjs` (one-shot 127.0.0.1
-  form-POST intake), `evidence.mjs` (WebVTT parsing, bounded `watch.py` fallback), `query.mjs` (read-only `latest`/`note` views
+  form-POST intake), `evidence.mjs` (WebVTT parsing, bounded captionless fallback), `box-reader.mjs` (ssh/scp transport to the box reader), `process.mjs` (bounded child runner), `query.mjs` (read-only `latest`/`note` views
   for answering), `categories.mjs` (category stdin parsing, atomic replace, listings), `digest.mjs` (generated per-category Markdown digests).
 - `src/script-run/` - canonical script wrapper `script-run.mjs` + test, copied verbatim (v1.1.0 from `~/.claude/templates/scripts`).
 - `scripts/owner/` - owner-run PowerShell steps and `owner-run.test.ps1` (owner-run v1.0.0); not part of unattended runs.
-- `scripts/fallback/` - `warm.py`, the one-time warm-up of the captionless fallback reader (`watch.py` models); not part of unattended runs.
+- `scripts/box/` - the box reader: `setup.ps1` (owner-run from local-pc, `-DryRun`, idempotent: copies, provisions, warms), `provision.ps1` + `read.ps1` (run ON box, copied to `G:/tiktok-favorites-ci/`; `read.ps1` is the only part used by unattended runs, over ssh), `readme-box.md` (becomes the README there), `reader/` (`watch.py`, `transcript.py`, `frames.py` copied from the harness's `scripts/tiktok/` plus `warm.py`; the uv dependency blocks of `watch.py` and `warm.py` must stay identical).
 - `tests/` - behaviour tests run by `node --test` (one file per `src/` module; `cli.test.mjs` spawns the CLI).
 - `agents/` - lead instruction files: `review-favorites.md` (built), `answer-favorites.md` (built), `categorize-favorites.md` (built).
 - `data/` - gitignored `favorites.sqlite` (authoritative store).
