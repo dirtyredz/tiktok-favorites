@@ -2,11 +2,11 @@
 
 ## Owner asks (verbatim)
 
-| # | Ask |
-|---|-----|
-| 1 | "video transcription (faster-whisper; models faster-whisper-small / faster-whisper-large-v3-turbo) must run on box, not local-pc" |
-| 2 | "local-pc's Hugging Face cache ... must not come back" ; "Make the local-pc side never download Whisper models again: no local fallback, fail loudly if box is unreachable." |
-| 3 | "The weekly silent scan ... must do its transcription on box." |
+| #   | Ask                                                                                                                                                                          |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | "video transcription (faster-whisper; models faster-whisper-small / faster-whisper-large-v3-turbo) must run on box, not local-pc"                                            |
+| 2   | "local-pc's Hugging Face cache ... must not come back" ; "Make the local-pc side never download Whisper models again: no local fallback, fail loudly if box is unreachable." |
+| 3   | "The weekly silent scan ... must do its transcription on box."                                                                                                               |
 
 ## Chosen scope
 
