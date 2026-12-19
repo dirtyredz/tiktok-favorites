@@ -1,4 +1,4 @@
-// Food-profile digest: one generated food.md, sections Snacks/treats, Dinner, Other; recent posts first.
+// Food-profile digest: one generated food.md, sections Snacks/treats, Dinner, Other; collection order (newest saved first).
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -41,13 +41,12 @@ export function renderFoodDigest(ledger, now = new Date()) {
   const isNew = (row) => row.posted_at != null && row.posted_at >= cutoff;
   const entry = (row) => {
     const posted = row.posted_at == null ? "unknown" : chicagoDate(new Date(row.posted_at * 1000));
-    const marker = isNew(row) ? "[NEW <=30d] " : "";
+    const marker = isNew(row) ? "[posted <=30d] " : "";
     return `- ${marker}**${shortTitle(row)}** — ${videoUrl(row)} — posted ${posted} — scan position ${row.scan_position ?? "n/a"} — ${oneLine(row.why)}`;
   };
   const sections = SECTIONS.flatMap(([category, label]) => {
     const mine = rows.filter((row) => row.category === category);
-    const ordered = [...mine.filter(isNew), ...mine.filter((row) => !isNew(row))];
-    return [`## ${label}`, "", ...(ordered.length ? ordered.map(entry) : ["_none_"]), ""];
+    return [`## ${label}`, "", ...(mine.length ? mine.map(entry) : ["_none_"]), ""];
   });
   const counts = SECTIONS.map(([category]) => rows.filter((r) => r.category === category).length);
   return [
@@ -62,7 +61,7 @@ export function renderFoodDigest(ledger, now = new Date()) {
     "",
     "# Food favorites from TikTok",
     "",
-    `TikTok does not expose when a video was favorited, so the date shown is the creator's POSTED date. Scan position (lower = nearer the top of the latest scan) is the only favorited-order proxy. Entries posted within ${RECENT_DAYS} days of generation are marked [NEW <=30d] and listed first in each section.`,
+    `TikTok does not expose the date a video was saved. Entries are in collection order, which was verified to be newest-saved-first (checked against the AI collection's scan history), so scan position (0 = most recently saved) is the saved-recently signal. The date shown is the creator's POSTED date; entries posted within ${RECENT_DAYS} days of generation carry [posted <=30d], which marks the posted date only and does not reorder.`,
     "",
     ...sections,
   ]

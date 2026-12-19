@@ -95,7 +95,7 @@ test("food categorize accepts dinner/treats/other without action, rejects remind
   );
 });
 
-test("food digest: section order, new marker first, scan order after, posted date", () => {
+test("food digest: section order, scan order, posted marker, posted date", () => {
   const text = renderFoodDigest(seededFood(), NOW);
   assert.match(
     text,
@@ -104,13 +104,13 @@ test("food digest: section order, new marker first, scan order after, posted dat
   assert.match(text, /POSTED date/);
   const at = (s) => text.indexOf(s);
   assert.ok(at("## Snacks/treats") < at("## Dinner") && at("## Dinner") < at("## Other"));
-  assert.ok(at("Recipe 602") < at("Recipe 604") && at("Recipe 604") < at("Recipe 601"));
+  assert.ok(at("Recipe 601") < at("Recipe 602") && at("Recipe 602") < at("Recipe 604"));
   assert.match(
     text,
-    /- \[NEW <=30d\] \*\*Recipe 602\*\* — https:\/\/www\.tiktok\.com\/@cook\/video\/602 — posted 2026-12-16 — scan position 1 — what 602 is/,
+    /- \[posted <=30d\] \*\*Recipe 602\*\* — https:\/\/www\.tiktok\.com\/@cook\/video\/602 — posted 2026-12-16 — scan position 1 — what 602 is/,
   );
   assert.match(text, /- \*\*Recipe 601\*\* — .* — scan position 0 — /);
-  assert.doesNotMatch(text, /\[NEW <=30d\] \*\*Recipe 605/);
+  assert.doesNotMatch(text, /\[posted <=30d\] \*\*Recipe 605/);
 });
 
 test("cli digest in a food store writes only food.md", () => {
