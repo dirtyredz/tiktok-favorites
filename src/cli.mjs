@@ -20,6 +20,8 @@ import {
   setCategories,
 } from "./categories.mjs";
 import { writeDigests } from "./digest.mjs";
+import { writeFoodDigest } from "./digest-food.mjs";
+import { profileOf, resolveProfile } from "./profiles.mjs";
 import { formatLatest, formatNote } from "./query.mjs";
 import { receiveOnce } from "./receiver.mjs";
 import { transcribeUrl } from "./transcribe.mjs";
@@ -35,7 +37,7 @@ const QUIET_STOP = 3;
 const TRANSCRIBE_FAILED = 2;
 const TRANSCRIPT_PRINT_LIMIT = 12_000;
 const USAGE = `usage: cli.mjs <command>
-  init [--collection-url URL]      create the database; store the collection identity
+  init [--collection-url URL] [--profile ai|food]   create the database; store the collection identity
   receive [--max-captions N]       one-shot local receiver; prints the browser snippet, imports one scan
   import-scan                      import a {scan, captions} payload from stdin
   next [--limit N]                 claim the next eligible videos (one attempt per video per run) and print evidence
@@ -82,6 +84,7 @@ const { values: opts, positionals } = parseArgs({
     category: { type: "string" },
     secondary: { type: "boolean" },
     out: { type: "string" },
+    profile: { type: "string" },
   },
 });
 
@@ -145,10 +148,11 @@ async function dispatch(name, args) {
           opts.category,
           Number(opts.limit ?? 50),
           opts.secondary === true,
+          profileOf(ledger),
         ),
       );
     case "categories":
-      return print(formatCategoryCounts(ledger));
+      return print(formatCategoryCounts(ledger, profileOf(ledger)));
     case "digest":
       return digest();
     case "status":
@@ -187,6 +191,7 @@ function videoUrl(row) {
 }
 
 function init() {
+  if (opts.profile) ledger.setSetting("profile", resolveProfile(opts.profile).name);
   const url = opts["collection-url"];
   if (url) {
     const match = /\/collection\/[^/?#]*?-(\d+)(?:[/?#]|$)/.exec(url);
@@ -392,13 +397,15 @@ async function saveNote(id) {
 }
 
 async function categorize(id) {
-  const count = setCategories(ledger, id, parseCategories(await readStdin()));
+  const count = setCategories(ledger, id, parseCategories(await readStdin(), profileOf(ledger)));
   print(`${id} categorized (${count})`);
 }
 
 function digest() {
   const out = resolve(home, opts.out ?? join("docs", "digests"));
-  for (const path of writeDigests(ledger, out)) print(path);
+  const paths =
+    profileOf(ledger).name === "food" ? [writeFoodDigest(ledger, out)] : writeDigests(ledger, out);
+  for (const path of paths) print(path);
 }
 
 function exportNotes(onlyId) {

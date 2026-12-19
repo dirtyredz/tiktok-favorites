@@ -100,3 +100,7 @@ Usefulness and credibility in 2-4 sentences, clearly the reviewer's opinion; not
 - Cookies stay in Chrome. Never read or export cookies, headers, tokens or signed CDN URLs.
 - Read-only on TikTok: never like, comment, unfavorite, follow or post.
 - Never store project state in JSON files; SQLite is the only store (`data/favorites.sqlite`).
+
+## Food profile
+
+A separate food store runs this same workflow with `--home <dir>` (created by `init --profile food`). Its categories are `dinner`, `treats`, `other` with `primary: <category> | why: <one-line what it is>` and no `action:` field. `digest` then writes only `food.md`.

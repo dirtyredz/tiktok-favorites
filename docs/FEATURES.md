@@ -25,6 +25,7 @@ Features:
 
 Schedule: the weekly Command Deck schedule `tiktok-favorites-daily` (Mondays 9:00 AM CT) exists; only the post-apply check of its first run (2026-11-30) is pending.
 
+- **Food profile**: `init --profile food` in a separate `--home` store switches categories to `dinner`/`treats`/`other` (no action field) and `digest` to one `food.md` (Snacks/treats, Dinner, Other; posts <=30 days old marked `[NEW <=30d]` and first). Default profile `ai` is unchanged.
 - **Categories**: each distilled video has one primary category (`reminder`, `harness`, `build-idea`, `learn`)
   plus optional secondaries, each with a one-line why (and an action for harness/build-idea). `cli categorize`,
   `uncategorized`, `list --category C [--secondary]`, `categories`; `status` shows `uncategorized=N`; `latest`/`note`

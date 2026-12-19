@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS claims (
 );
 CREATE TABLE IF NOT EXISTS categories (
   video_id TEXT NOT NULL REFERENCES videos(video_id),
-  category TEXT NOT NULL CHECK (category IN ('reminder','harness','build-idea','learn')),
+  category TEXT NOT NULL CHECK (trim(category) <> ''),
   is_primary INTEGER NOT NULL CHECK (is_primary IN (0,1)),
   why TEXT NOT NULL CHECK (trim(why) <> ''),
   action TEXT,

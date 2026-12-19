@@ -1,6 +1,7 @@
 // Per-video categories: line-based stdin parsing (never JSON), atomic replace, and read-only listings.
-export const CATEGORIES = ["reminder", "harness", "build-idea", "learn"];
-const ACTION_REQUIRED = ["harness", "build-idea"];
+import { PROFILES } from "./profiles.mjs";
+
+export const CATEGORIES = PROFILES.ai.categories;
 const FIELD_SPLIT = /\s*\|\s*(?=(?:why|action):)/;
 const SCAN_ORDER = "v.scan_position IS NULL, v.scan_position, v.first_seen_at";
 const PRIMARY_MISSING = `NOT EXISTS (SELECT 1 FROM categories c WHERE c.video_id = v.video_id AND c.is_primary = 1)`;
@@ -8,7 +9,7 @@ const PRIMARY_MISSING = `NOT EXISTS (SELECT 1 FROM categories c WHERE c.video_id
 const videoUrl = (row) => `https://www.tiktok.com/@${row.author ?? "_"}/video/${row.video_id}`;
 
 // Lines: `primary: <category> | why: <text> [| action: <text>]`, then any number of `secondary: ...` lines.
-export function parseCategories(text) {
+export function parseCategories(text, profile = PROFILES.ai) {
   const lines = String(text ?? "")
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -19,8 +20,8 @@ export function parseCategories(text) {
     const match = /^(primary|secondary):\s*(\S+)$/.exec(head);
     if (!match) throw new Error(`${at}: expected "primary: <category> | why: ..."`);
     const [, role, category] = match;
-    if (!CATEGORIES.includes(category)) {
-      throw new Error(`${at}: unknown category ${category} (use ${CATEGORIES.join("/")})`);
+    if (!profile.categories.includes(category)) {
+      throw new Error(`${at}: unknown category ${category} (use ${profile.categories.join("/")})`);
     }
     const entry = { category, isPrimary: role === "primary", why: "", action: "" };
     for (const field of fields) {
@@ -28,7 +29,7 @@ export function parseCategories(text) {
       entry[field.slice(0, colon)] = field.slice(colon + 1).trim();
     }
     if (!entry.why) throw new Error(`${at}: ${category} needs a "why:" field`);
-    if (ACTION_REQUIRED.includes(category) && !entry.action) {
+    if (profile.actionRequired.includes(category) && !entry.action) {
       throw new Error(`${at}: ${category} needs an "action:" field (what we would actually do)`);
     }
     return { ...entry, action: entry.action || null };
@@ -93,9 +94,15 @@ export function formatUncategorized(ledger, limit) {
   return [...lines, `uncategorized: ${ledger.counts().uncategorized}`].join("\n");
 }
 
-export function formatCategoryList(ledger, category, limit, includeSecondary) {
-  if (!CATEGORIES.includes(category)) {
-    throw new Error(`--category must be one of ${CATEGORIES.join("/")}`);
+export function formatCategoryList(
+  ledger,
+  category,
+  limit,
+  includeSecondary,
+  profile = PROFILES.ai,
+) {
+  if (!profile.categories.includes(category)) {
+    throw new Error(`--category must be one of ${profile.categories.join("/")}`);
   }
   const rows = ledger.db
     .prepare(
@@ -118,7 +125,7 @@ export function formatCategoryList(ledger, category, limit, includeSecondary) {
     .join("\n\n");
 }
 
-export function formatCategoryCounts(ledger) {
+export function formatCategoryCounts(ledger, profile = PROFILES.ai) {
   const rows = ledger.db
     .prepare(
       "SELECT category, is_primary, COUNT(*) AS n FROM categories GROUP BY category, is_primary",
@@ -126,7 +133,7 @@ export function formatCategoryCounts(ledger) {
     .all();
   const count = (category, primary) =>
     rows.find((r) => r.category === category && r.is_primary === primary)?.n ?? 0;
-  const lines = CATEGORIES.map(
+  const lines = profile.categories.map(
     (category) => `${category}: primary=${count(category, 1)} secondary=${count(category, 0)}`,
   );
   return [...lines, `uncategorized: ${ledger.counts().uncategorized}`].join("\n");
