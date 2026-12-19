@@ -1,9 +1,16 @@
 // Generated per-category Markdown digests (minimal exports for the knowledge indexer), built from SQLite only.
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { CATEGORIES } from "./categories.mjs";
+import {
+  SCAN_ORDER,
+  atomicWrite,
+  chicagoDate,
+  oneLine,
+  shortTitle,
+  videoUrl,
+} from "./digest-common.mjs";
 
-const SCAN_ORDER = "v.scan_position IS NULL, v.scan_position, v.first_seen_at";
 const TITLES = {
   reminder: "Reminder",
   harness: "Harness",
@@ -19,24 +26,6 @@ const INTROS = {
     "Videos that suggest something cool to build, a project, tool or feature idea worth turning into real work.",
   learn:
     "Videos worth learning from: techniques, concepts and explanations that inform our thinking without a concrete action.",
-};
-
-const chicagoDate = (now) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Chicago",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-
-const oneLine = (text) =>
-  String(text ?? "")
-    .replace(/\s+/g, " ")
-    .trim();
-const videoUrl = (row) => `https://www.tiktok.com/@${row.author ?? "_"}/video/${row.video_id}`;
-const shortTitle = (row) => {
-  const line = oneLine((row.caption ?? "").split("\n")[0]);
-  return (line || `Video ${row.video_id}`).slice(0, 80);
 };
 
 export function renderDigest(ledger, category, date) {
@@ -83,9 +72,7 @@ export function writeDigests(ledger, outDir, now = new Date()) {
   const date = chicagoDate(now);
   return CATEGORIES.map((category) => {
     const target = join(outDir, `${category}.md`);
-    const temp = `${target}.${process.pid}.tmp`;
-    writeFileSync(temp, renderDigest(ledger, category, date));
-    renameSync(temp, target);
+    atomicWrite(target, renderDigest(ledger, category, date));
     return target;
   });
 }

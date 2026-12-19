@@ -1,8 +1,15 @@
 // Food-profile digest: one generated food.md, sections Snacks/treats, Dinner, Other; collection order (newest saved first).
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import {
+  SCAN_ORDER,
+  atomicWrite,
+  chicagoDate,
+  oneLine,
+  shortTitle,
+  videoUrl,
+} from "./digest-common.mjs";
 
-const SCAN_ORDER = "v.scan_position IS NULL, v.scan_position, v.first_seen_at";
 const SECTIONS = [
   ["treats", "Snacks/treats"],
   ["dinner", "Dinner"],
@@ -10,24 +17,6 @@ const SECTIONS = [
 ];
 const DAY = 86400;
 const RECENT_DAYS = 30;
-
-const chicagoDate = (instant) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Chicago",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(instant);
-
-const oneLine = (text) =>
-  String(text ?? "")
-    .replace(/\s+/g, " ")
-    .trim();
-const videoUrl = (row) => `https://www.tiktok.com/@${row.author ?? "_"}/video/${row.video_id}`;
-const shortTitle = (row) => {
-  const line = oneLine((row.caption ?? "").split("\n")[0]);
-  return (line || `Video ${row.video_id}`).slice(0, 80);
-};
 
 export function renderFoodDigest(ledger, now = new Date()) {
   const rows = ledger.db
@@ -73,8 +62,6 @@ export function renderFoodDigest(ledger, now = new Date()) {
 export function writeFoodDigest(ledger, outDir, now = new Date()) {
   mkdirSync(outDir, { recursive: true });
   const target = join(outDir, "food.md");
-  const temp = `${target}.${process.pid}.tmp`;
-  writeFileSync(temp, renderFoodDigest(ledger, now));
-  renameSync(temp, target);
+  atomicWrite(target, renderFoodDigest(ledger, now));
   return target;
 }
